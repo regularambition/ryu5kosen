@@ -36,30 +36,6 @@ function requireSearchId(value: unknown): string {
   return value;
 }
 
-export function tryMatch(
-  queue: Queue,
-  uid: string,
-  now: number,
-  matchId: string,
-): void {
-  const mine = queue[uid];
-
-  const opponent = Object.entries(queue).find(
-    ([otherUid, entry]) =>
-      otherUid !== uid &&
-      entry.status === Status.WAITING &&
-      entry.expiresAt > now,
-  );
-
-  if (!opponent) {
-    return;
-  }
-
-  const [otherUid, other] = opponent;
-  queue[uid] = { ...mine, status: Status.MATCHED, matchId };
-  queue[otherUid] = { ...other, status: Status.MATCHED, matchId };
-}
-
 export const joinRandomMatchQueue = onCall<JoinRandomMatchQueueRequest>(
   { region },
   async (request): Promise<Entry> => {

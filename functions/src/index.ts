@@ -40,4 +40,5 @@ export {
   joinRandomMatchQueue,
   scheduleMatchMakingTimeout,
   expireMatchMakingRequest,
+  matchWaitingPlayers,
 } from './exported';

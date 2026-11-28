@@ -10,6 +10,7 @@ import {
 } from '../../shared';
 import type { MatchMakingRequest } from '../../shared';
 import { logger } from 'firebase-functions';
+import { randomUUID } from 'node:crypto';
 
 type TimeoutTask = {
   uid: string;
@@ -91,5 +92,84 @@ export const expireMatchMakingRequest = onTaskDispatched<TimeoutTask>(
     logger.info(
       `${uid}の対戦相手検索がタイムアウトとなりました（${expiresAt}）`,
     );
+  },
+);
+
+type WaitingQueue = Record<string, MatchMakingRequest>;
+
+function tryMatch(
+  queue: WaitingQueue,
+  uid: string,
+  now: number,
+  matchId: string,
+): void {
+  const mine = queue[uid];
+
+  const opponent = Object.entries(queue).find(
+    ([otherUid, entry]) =>
+      otherUid !== uid &&
+      entry.status === Status.WAITING &&
+      entry.expiresAt > now,
+  );
+
+  if (!opponent) {
+    return;
+  }
+
+  const [otherUid, other] = opponent;
+  queue[uid] = { ...mine, status: Status.MATCHED, matchId };
+  queue[otherUid] = { ...other, status: Status.MATCHED, matchId };
+
+  logger.info(`${uid}のマッチング成功（${matchId}）`);
+}
+
+export const matchWaitingPlayers = onValueWritten(
+  { ref: `/${table}/{uid}`, region, retry: true },
+  async (event) => {
+    const before = event.data.before.val() as MatchMakingRequest | null;
+    const after = event.data.after.val() as MatchMakingRequest | null;
+
+    // 成立・キャンセル・タイムアウト・削除による書き込みは対象外。
+    if (after?.status !== Status.WAITING) {
+      return;
+    }
+
+    // 初回参加と、新しい searchId による再検索でだけ実行する。
+    if (
+      before?.status === Status.WAITING &&
+      before.searchId === after.searchId
+    ) {
+      return;
+    }
+
+    const uid = event.params.uid;
+    const searchId = after.searchId;
+    const matchId = randomUUID();
+    const queueRef = getDatabase().ref(table);
+
+    await queueRef.transaction((queue: WaitingQueue | null) => {
+      if (queue === null) {
+        return null;
+      }
+
+      const mine = queue[uid];
+      const now = Date.now();
+
+      // イベント配送中に、本人が再検索・退出・マッチ済みになる場合がある。
+      if (
+        !mine ||
+        mine.searchId !== searchId ||
+        mine.status !== Status.WAITING ||
+        mine.expiresAt <= now
+      ) {
+        return queue;
+      }
+
+      // 相手がいれば2人分を更新し、いなければキューをそのまま返す。
+      tryMatch(queue, uid, now, matchId);
+      return queue;
+    });
+
+    logger.info(`${uid}のmatchWaitingPlayers処理終了`);
   },
 );
