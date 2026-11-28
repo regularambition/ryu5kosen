@@ -54,7 +54,9 @@ function App() {
   }, [isGameTitleScreen]);
 
   const handleStart = async () => {
-    if (startInProgress.current) return;
+    if (startInProgress.current) {
+      return;
+    }
 
     const locks = navigator.locks;
     if (!locks) {

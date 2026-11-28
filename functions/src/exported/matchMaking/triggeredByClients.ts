@@ -23,7 +23,9 @@ function queueRef() {
 }
 
 function requireUid(uid: string | undefined): string {
-  if (!uid) throw getUnauthenticatedError();
+  if (!uid) {
+    throw getUnauthenticatedError();
+  }
   return uid;
 }
 
@@ -49,7 +51,9 @@ export function tryMatch(
       entry.expiresAt > now,
   );
 
-  if (!opponent) return;
+  if (!opponent) {
+    return;
+  }
 
   const [otherUid, other] = opponent;
   queue[uid] = { ...mine, status: Status.MATCHED, matchId };
@@ -72,15 +76,22 @@ export const joinRandomMatchQueue = onCall<JoinRandomMatchQueueRequest>(
       const now = Date.now();
 
       // 同じ検索の再送。期限を延ばしたり、成立済みの結果を消したりしない。
-      if (mine?.searchId === searchId) return current;
+      if (mine?.searchId === searchId) {
+        return current;
+      }
 
       // 別の画面がすでに次の検索を開始した。
-      if ((mine?.searchId ?? null) !== previousSearchId) return current;
+      if ((mine?.searchId ?? null) !== previousSearchId) {
+        return current;
+      }
 
       // 現在進行中の検索、または成立済みの対戦を保護する。
-      if (mine?.status === Status.MATCHED) return current;
-      if (mine?.status === Status.WAITING && mine.expiresAt > now)
+      if (mine?.status === Status.MATCHED) {
         return current;
+      }
+      if (mine?.status === Status.WAITING && mine.expiresAt > now) {
+        return current;
+      }
 
       queue[uid] = {
         searchId,
@@ -125,15 +136,21 @@ export const leaveRandomMatchQueue = onCall<LeaveInput>(
       .child(uid)
       .transaction((mine: Entry | null) => {
         // 古いタイマーや戻る操作は、次の検索に影響させない。
-        if (!mine || mine.searchId !== searchId) return mine;
-        if (mine.status !== Status.WAITING) return mine;
+        if (!mine || mine.searchId !== searchId) {
+          return mine;
+        }
+        if (mine.status !== Status.WAITING) {
+          return mine;
+        }
 
         if (reason === 'cancel') {
           return { ...mine, status: Status.CANCELLED };
         }
 
         // タイムアウトの判定にはサーバー側の時計を使う。
-        if (Date.now() < mine.expiresAt) return mine;
+        if (Date.now() < mine.expiresAt) {
+          return mine;
+        }
         return { ...mine, status: Status.TIMED_OUT };
       });
 

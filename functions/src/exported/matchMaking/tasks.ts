@@ -26,7 +26,9 @@ export const scheduleMatchMakingTimeout = onValueWritten(
     const before = event.data.before.val() as MatchMakingRequest | null;
     const after = event.data.after.val() as MatchMakingRequest | null;
 
-    if (after?.status !== Status.WAITING) return;
+    if (after?.status !== Status.WAITING) {
+      return;
+    }
 
     // 同じ検索が同じ期限で待機し続けている場合、予約はすでにある。
     if (

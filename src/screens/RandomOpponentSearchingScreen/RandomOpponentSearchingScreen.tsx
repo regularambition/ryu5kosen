@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import SidebarScreenLayout from '../../components/layouts/SidebarScreenLayout';
 import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
-import {
-  MatchMakingRequestStatus,
-  type JoinRandomMatchQueueRequest,
-} from '../../../functions/src/shared';
+import { MatchMakingRequestStatus } from '../../../functions/src/shared';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
 import { joinRandomMatchQueue } from '../../api/functions';
 // import { ScreenId } from '../../types/ScreenId';
@@ -31,13 +28,36 @@ function RandomOpponentSearchingScreen() {
     goBack();
   };
 
+  const [searchId] = useState(() => crypto.randomUUID());
+  // const [errorMessage, setErrorMessage] = useState('');
+
   useEffect(() => {
-    const req: JoinRandomMatchQueueRequest = {
-      searchId: 'test_serach_id',
-      previousSearchId: null,
+    let active = true;
+
+    async function joinQueue() {
+      try {
+        const { data } = await joinRandomMatchQueue({
+          searchId,
+          previousSearchId: null,
+        });
+
+        if (active) {
+          setStatus(data.status);
+        }
+      } catch (error) {
+        console.error('待機キューへの参加に失敗しました', error);
+        // if (active) {
+        //   setErrorMessage('対戦相手の検索を開始できませんでした。');
+        // }
+      }
+    }
+
+    void joinQueue();
+
+    return () => {
+      active = false;
     };
-    joinRandomMatchQueue(req);
-  }, []);
+  }, [searchId]);
 
   return (
     <SidebarScreenLayout>
