@@ -30,10 +30,15 @@ function RandomOpponentSearchingScreen() {
   };
 
   const [searchId] = useState(() => crypto.randomUUID());
-  // const [errorMessage, setErrorMessage] = useState('');
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const unsub = monitorStatus(searchId, setStatus);
+    const unsub = monitorStatus(searchId, (req) => {
+      setStatus(req.status);
+      setExpiresAt(req.expiresAt);
+      setNow(Date.now());
+    });
 
     async function joinQueue() {
       try {
@@ -56,6 +61,25 @@ function RandomOpponentSearchingScreen() {
     };
   }, [searchId]);
 
+  useEffect(() => {
+    if (status !== MatchMakingRequestStatus.WAITING || expiresAt === null) {
+      return;
+    }
+
+    const timerId = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1_000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [status, expiresAt]);
+
+  const rem =
+    expiresAt === null
+      ? null
+      : Math.max(0, Math.ceil((expiresAt - now) / 1_000));
+
   return (
     <SidebarScreenLayout>
       <h2>
@@ -63,6 +87,10 @@ function RandomOpponentSearchingScreen() {
           ? '！！！ 対戦相手が見つかりました ！！！'
           : '対戦相手を探しています…'}
       </h2>
+
+      {status === MatchMakingRequestStatus.WAITING && rem !== null && (
+        <h6>タイムアウトまで残り{rem}秒</h6>
+      )}
 
       <ConfirmationDialog
         open={isConfirmationOpen}

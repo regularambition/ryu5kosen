@@ -1,14 +1,13 @@
 import { onValue, ref } from 'firebase/database';
 import {
   databasePaths,
-  MatchMakingRequestStatus,
   type MatchMakingRequest,
 } from '../../../../functions/src/shared';
 import { auth, db } from '../../../firebase';
 
 export const monitorStatus = (
   searchId: string,
-  process: (status: MatchMakingRequestStatus) => void,
+  process: (status: MatchMakingRequest) => void,
 ) => {
   const user = auth.currentUser;
 
@@ -32,7 +31,7 @@ export const monitorStatus = (
         return;
       }
 
-      process(request.status);
+      process(request);
     },
     (error) => {
       console.error('マッチング状態の購読に失敗しました', error);
