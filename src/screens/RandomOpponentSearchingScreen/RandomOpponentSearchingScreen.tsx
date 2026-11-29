@@ -3,12 +3,15 @@ import SidebarScreenLayout from '../../components/layouts/SidebarScreenLayout';
 import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
 import { MatchMakingRequestStatus } from '../../../functions/src/shared';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
+import { useTime } from '../../contexts/TimeContext';
 import { joinRandomMatchQueue } from '../../api/functions';
 import { monitorStatus } from '../../api/monitoring';
 // import { ScreenId } from '../../types/ScreenId';
+import './RandomOpponentSearchingScreen.css';
 
 function RandomOpponentSearchingScreen() {
   const { /*navigate,*/ goBack } = useScreenNavigation();
+  const { currentTime } = useTime();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [status, setStatus] = useState<MatchMakingRequestStatus>(
     MatchMakingRequestStatus.WAITING,
@@ -31,13 +34,13 @@ function RandomOpponentSearchingScreen() {
 
   const [searchId] = useState(() => crypto.randomUUID());
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
     const unsub = monitorStatus(searchId, (req) => {
       setStatus(req.status);
       setExpiresAt(req.expiresAt);
-      setNow(Date.now());
+      setNow(currentTime());
     });
 
     async function joinQueue() {
@@ -59,7 +62,7 @@ function RandomOpponentSearchingScreen() {
         unsub();
       }
     };
-  }, [searchId]);
+  }, [searchId, currentTime]);
 
   useEffect(() => {
     if (status !== MatchMakingRequestStatus.WAITING || expiresAt === null) {
@@ -67,30 +70,32 @@ function RandomOpponentSearchingScreen() {
     }
 
     const timerId = window.setInterval(() => {
-      setNow(Date.now());
+      setNow(currentTime());
     }, 1_000);
 
     return () => {
       window.clearInterval(timerId);
     };
-  }, [status, expiresAt]);
+  }, [status, expiresAt, currentTime]);
 
   const rem =
-    expiresAt === null
+    expiresAt === null || now === null
       ? null
       : Math.max(0, Math.ceil((expiresAt - now) / 1_000));
 
   return (
     <SidebarScreenLayout>
-      <h2>
-        {status === MatchMakingRequestStatus.MATCHED
-          ? '！！！ 対戦相手が見つかりました ！！！'
-          : '対戦相手を探しています…'}
-      </h2>
+      <div className="search-message">
+        <h2>
+          {status === MatchMakingRequestStatus.MATCHED
+            ? '！！！ 対戦相手が見つかりました ！！！'
+            : '対戦相手を探しています…'}
+        </h2>
 
-      {status === MatchMakingRequestStatus.WAITING && rem !== null && (
-        <h6>タイムアウトまで残り{rem}秒</h6>
-      )}
+        {status === MatchMakingRequestStatus.WAITING && rem !== null && (
+          <h6>タイムアウトまで残り{rem}秒</h6>
+        )}
+      </div>
 
       <ConfirmationDialog
         open={isConfirmationOpen}
