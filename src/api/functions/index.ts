@@ -1,2 +1,2 @@
 export * from './userProfile';
-export * from './matchMaking';
+export * from './randomMatchWaitingEntries';

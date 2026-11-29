@@ -4,8 +4,8 @@ export const databaseColumns = {
     userName: 'userName',
   },
 
-  matchMakingRequests: {
-    nameOfTable: 'matchMakingRequests',
+  randomMatchWaitingEntries: {
+    nameOfTable: 'randomMatchWaitingEntries',
     searchId: 'searchId',
     status: 'status',
     expiresAt: 'expiresAt',

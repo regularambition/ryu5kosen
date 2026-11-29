@@ -4,11 +4,11 @@ import { onValueWritten } from 'firebase-functions/v2/database';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import {
   databaseColumns,
-  MatchMakingRequestStatus as Status,
+  RandomMatchWaitingEntryStatus as Status,
   region,
   databasePaths,
 } from '../../shared';
-import type { MatchMakingRequest } from '../../shared';
+import type { RandomMatchWaitingEntry } from '../../shared';
 import { logger } from 'firebase-functions';
 import { randomUUID } from 'node:crypto';
 
@@ -18,14 +18,14 @@ type TimeoutTask = {
   expiresAt: number;
 };
 
-const table = databaseColumns.matchMakingRequests.nameOfTable;
-const taskName = `locations/${region}/functions/expireMatchMakingRequest`;
+const table = databaseColumns.randomMatchWaitingEntries.nameOfTable;
+const taskName = `locations/${region}/functions/expireRandomMatchWaitingEntry`;
 
 export const scheduleMatchMakingTimeout = onValueWritten(
   { ref: `/${table}/{uid}`, region, retry: true },
   async (event) => {
-    const before = event.data.before.val() as MatchMakingRequest | null;
-    const after = event.data.after.val() as MatchMakingRequest | null;
+    const before = event.data.before.val() as RandomMatchWaitingEntry | null;
+    const after = event.data.after.val() as RandomMatchWaitingEntry | null;
 
     if (after?.status !== Status.WAITING) {
       return;
@@ -57,7 +57,7 @@ export const scheduleMatchMakingTimeout = onValueWritten(
   },
 );
 
-export const expireMatchMakingRequest = onTaskDispatched<TimeoutTask>(
+export const expireRandomMatchWaitingEntry = onTaskDispatched<TimeoutTask>(
   {
     region,
     retryConfig: {
@@ -67,8 +67,8 @@ export const expireMatchMakingRequest = onTaskDispatched<TimeoutTask>(
   },
   async ({ data }) => {
     const { uid, searchId, expiresAt } = data;
-    const requestRef = getDatabase().ref(
-      databasePaths.matchMakingRequests.rootOfEachUser(uid),
+    const entryRef = getDatabase().ref(
+      databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid),
     );
 
     // 時計のずれなどで期限より早ければ、タスクを再試行させる。
@@ -76,7 +76,7 @@ export const expireMatchMakingRequest = onTaskDispatched<TimeoutTask>(
       throw new Error('検索期限に達していません。');
     }
 
-    await requestRef.transaction((current: MatchMakingRequest | null) => {
+    await entryRef.transaction((current: RandomMatchWaitingEntry | null) => {
       if (
         current === null ||
         current.searchId !== searchId ||
@@ -95,7 +95,7 @@ export const expireMatchMakingRequest = onTaskDispatched<TimeoutTask>(
   },
 );
 
-type WaitingQueue = Record<string, MatchMakingRequest>;
+type WaitingQueue = Record<string, RandomMatchWaitingEntry>;
 
 function tryMatch(
   queue: WaitingQueue,
@@ -126,8 +126,8 @@ function tryMatch(
 export const matchWaitingPlayers = onValueWritten(
   { ref: `/${table}/{uid}`, region, retry: true },
   async (event) => {
-    const before = event.data.before.val() as MatchMakingRequest | null;
-    const after = event.data.after.val() as MatchMakingRequest | null;
+    const before = event.data.before.val() as RandomMatchWaitingEntry | null;
+    const after = event.data.after.val() as RandomMatchWaitingEntry | null;
 
     // 成立・キャンセル・タイムアウト・削除による書き込みは対象外。
     if (after?.status !== Status.WAITING) {

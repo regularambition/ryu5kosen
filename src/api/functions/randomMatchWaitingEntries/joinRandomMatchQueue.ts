@@ -2,7 +2,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../../firebase';
 import type {
   JoinRandomMatchQueueRequest,
-  MatchMakingRequest,
+  RandomMatchWaitingEntry,
 } from '../../../../functions/src/shared';
 
 /**
@@ -11,5 +11,5 @@ import type {
  */
 export const joinRandomMatchQueue = httpsCallable<
   JoinRandomMatchQueueRequest,
-  MatchMakingRequest
+  RandomMatchWaitingEntry
 >(functions, 'joinRandomMatchQueue');

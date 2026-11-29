@@ -3,23 +3,26 @@ import { HttpsError, onCall } from 'firebase-functions/https';
 import { getInvalidArgumentError, getUnauthenticatedError } from '../../hidden';
 import {
   databaseColumns,
-  MatchMakingRequestStatus as Status,
+  RandomMatchWaitingEntryStatus as Status,
   region,
 } from '../../shared';
 import type {
   JoinRandomMatchQueueRequest,
-  MatchMakingRequest,
+  RandomMatchWaitingEntry,
 } from '../../shared';
 import { logger } from 'firebase-functions';
+import { SearchIdValidator } from '../../shared/validators/SearchIdValidator';
 
-type Entry = MatchMakingRequest;
+type Entry = RandomMatchWaitingEntry;
 type Queue = Record<string, Entry>;
 
-// const SEARCH_DURATION_MS = 60_000;
-const SEARCH_DURATION_MS = 10_000;
+const SEARCH_DURATION_MS = 60_000;
+// const SEARCH_DURATION_MS = 10_000;
 
 function queueRef() {
-  return getDatabase().ref(databaseColumns.matchMakingRequests.nameOfTable);
+  return getDatabase().ref(
+    databaseColumns.randomMatchWaitingEntries.nameOfTable,
+  );
 }
 
 function requireUid(uid: string | undefined): string {
@@ -30,7 +33,7 @@ function requireUid(uid: string | undefined): string {
 }
 
 function requireSearchId(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 128) {
+  if (typeof value !== 'string' || !SearchIdValidator.isValid(value)) {
     throw getInvalidArgumentError('searchId');
   }
   return value;

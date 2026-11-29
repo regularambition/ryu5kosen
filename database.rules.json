@@ -9,7 +9,7 @@
         }
       }
     },
-    "matchMakingRequests": {
+    "randomMatchWaitingEntries": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }

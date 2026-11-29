@@ -7,17 +7,17 @@ export const databasePaths = {
       `${databasePaths.users.rootOfTable()}/${uid}/${databaseColumns.users.userName}`,
   },
 
-  matchMakingRequests: {
-    rootOfTable: () => `${databaseColumns.matchMakingRequests.nameOfTable}`,
+  randomMatchWaitingEntries: {
+    rootOfTable: () => `${databaseColumns.randomMatchWaitingEntries.nameOfTable}`,
     rootOfEachUser: (uid: string) =>
-      `${databasePaths.matchMakingRequests.rootOfTable()}/${uid}`,
+      `${databasePaths.randomMatchWaitingEntries.rootOfTable()}/${uid}`,
     searchId: (uid: string) =>
-      `${databasePaths.matchMakingRequests.rootOfEachUser(uid)}/${databaseColumns.matchMakingRequests.searchId}`,
+      `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.searchId}`,
     status: (uid: string) =>
-      `${databasePaths.matchMakingRequests.rootOfEachUser(uid)}/${databaseColumns.matchMakingRequests.status}`,
+      `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.status}`,
     expiresAt: (uid: string) =>
-      `${databasePaths.matchMakingRequests.rootOfEachUser(uid)}/${databaseColumns.matchMakingRequests.expiresAt}`,
+      `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.expiresAt}`,
     matchId: (uid: string) =>
-      `${databasePaths.matchMakingRequests.rootOfEachUser(uid)}/${databaseColumns.matchMakingRequests.matchId}`,
+      `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.matchId}`,
   },
 };

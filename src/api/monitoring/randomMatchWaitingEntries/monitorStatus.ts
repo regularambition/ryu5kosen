@@ -1,13 +1,13 @@
 import { onValue, ref } from 'firebase/database';
 import {
   databasePaths,
-  type MatchMakingRequest,
+  type RandomMatchWaitingEntry,
 } from '../../../../functions/src/shared';
 import { auth, db } from '../../../firebase';
 
 export const monitorStatus = (
   searchId: string,
-  process: (status: MatchMakingRequest) => void,
+  process: (entry: RandomMatchWaitingEntry) => void,
 ) => {
   const user = auth.currentUser;
 
@@ -16,22 +16,22 @@ export const monitorStatus = (
     return;
   }
 
-  const requestRef = ref(
+  const entryRef = ref(
     db,
-    databasePaths.matchMakingRequests.rootOfEachUser(user.uid),
+    databasePaths.randomMatchWaitingEntries.rootOfEachUser(user.uid),
   );
 
   return onValue(
-    requestRef,
+    entryRef,
     (snapshot) => {
-      const request = snapshot.val() as MatchMakingRequest | null;
+      const entry = snapshot.val() as RandomMatchWaitingEntry | null;
 
       // 初回登録前は null、再検索の直後は前回のレコードが届くことがある。
-      if (request === null || request.searchId !== searchId) {
+      if (entry === null || entry.searchId !== searchId) {
         return;
       }
 
-      process(request);
+      process(entry);
     },
     (error) => {
       console.error('マッチング状態の購読に失敗しました', error);

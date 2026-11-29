@@ -39,6 +39,6 @@ export {
   updateUserName,
   joinRandomMatchQueue,
   scheduleMatchMakingTimeout,
-  expireMatchMakingRequest,
+  expireRandomMatchWaitingEntry,
   matchWaitingPlayers,
 } from './exported';

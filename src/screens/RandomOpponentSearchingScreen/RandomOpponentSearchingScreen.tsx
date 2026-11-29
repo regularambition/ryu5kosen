@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import SidebarScreenLayout from '../../components/layouts/SidebarScreenLayout';
 import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
-import { MatchMakingRequestStatus } from '../../../functions/src/shared';
+import { RandomMatchWaitingEntryStatus } from '../../../functions/src/shared';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
 import { useTime } from '../../contexts/TimeContext';
 import { joinRandomMatchQueue } from '../../api/functions';
@@ -13,19 +13,19 @@ function RandomOpponentSearchingScreen() {
   const { /*navigate,*/ goBack } = useScreenNavigation();
   const { currentTime } = useTime();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
-  const [status, setStatus] = useState<MatchMakingRequestStatus>(
-    MatchMakingRequestStatus.WAITING,
+  const [status, setStatus] = useState<RandomMatchWaitingEntryStatus>(
+    RandomMatchWaitingEntryStatus.WAITING,
   );
 
   const handleConfirm = async () => {
-    setStatus(MatchMakingRequestStatus.CANCELLED);
+    setStatus(RandomMatchWaitingEntryStatus.CANCELLED);
     setIsConfirmationOpen(false);
   };
 
   const handleCancel = async () => {
-    if (status !== MatchMakingRequestStatus.TIMED_OUT) {
+    if (status !== RandomMatchWaitingEntryStatus.TIMED_OUT) {
       console.log('タイムアウト前にキャンセルが選択されました');
-      // dbにある自分のリクエストを消す処理
+      // dbにある自分の待機エントリを消す処理
     }
 
     setIsConfirmationOpen(false);
@@ -37,9 +37,9 @@ function RandomOpponentSearchingScreen() {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    const unsub = monitorStatus(searchId, (req) => {
-      setStatus(req.status);
-      setExpiresAt(req.expiresAt);
+    const unsub = monitorStatus(searchId, (entry) => {
+      setStatus(entry.status);
+      setExpiresAt(entry.expiresAt);
       setNow(currentTime());
     });
 
@@ -65,7 +65,7 @@ function RandomOpponentSearchingScreen() {
   }, [searchId, currentTime]);
 
   useEffect(() => {
-    if (status !== MatchMakingRequestStatus.WAITING || expiresAt === null) {
+    if (status !== RandomMatchWaitingEntryStatus.WAITING || expiresAt === null) {
       return;
     }
 
@@ -87,12 +87,12 @@ function RandomOpponentSearchingScreen() {
     <SidebarScreenLayout>
       <div className="search-message">
         <h2>
-          {status === MatchMakingRequestStatus.MATCHED
+          {status === RandomMatchWaitingEntryStatus.MATCHED
             ? '！！！ 対戦相手が見つかりました ！！！'
             : '対戦相手を探しています…'}
         </h2>
 
-        {status === MatchMakingRequestStatus.WAITING && rem !== null && (
+        {status === RandomMatchWaitingEntryStatus.WAITING && rem !== null && (
           <h6>タイムアウトまで残り{rem}秒</h6>
         )}
       </div>
@@ -102,7 +102,7 @@ function RandomOpponentSearchingScreen() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       >
-        {status === MatchMakingRequestStatus.TIMED_OUT
+        {status === RandomMatchWaitingEntryStatus.TIMED_OUT
           ? 'タイムアウトしました。もう一度相手を探しますか？'
           : '相手を探すのを止めますか？'}
       </ConfirmationDialog>

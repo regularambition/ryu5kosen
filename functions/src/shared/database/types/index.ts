@@ -1,2 +1,2 @@
-export * from './matchMakingRequest';
-export type * from './matchMakingRequest';
+export * from './randomMatchWaitingEntry';
+export type * from './randomMatchWaitingEntry';

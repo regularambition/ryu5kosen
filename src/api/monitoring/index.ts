@@ -1,1 +1,1 @@
-export * from './matchMaking';
+export * from './randomMatchWaitingEntries';
