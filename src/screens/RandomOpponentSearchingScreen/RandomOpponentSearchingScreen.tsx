@@ -14,6 +14,7 @@ import { joinRandomMatchQueue } from '../../api/functions';
 import { monitorStatus } from '../../api/monitoring';
 import { auth, db } from '../../firebase';
 import './RandomOpponentSearchingScreen.css';
+import { startCountDownUi, toDisplayedSecond } from '../../repetitive';
 
 function RandomOpponentSearchingScreen() {
   const { goBack } = useScreenNavigation();
@@ -91,9 +92,9 @@ function RandomOpponentSearchingScreen() {
       return;
     }
 
-    const timerId = window.setInterval(() => {
+    const timerId = startCountDownUi(() => {
       setNow(currentTime());
-    }, 1_000);
+    });
 
     return () => {
       window.clearInterval(timerId);
@@ -103,7 +104,7 @@ function RandomOpponentSearchingScreen() {
   const rem =
     expiresAt === null || now === null
       ? null
-      : Math.max(0, Math.ceil((expiresAt - now) / 1_000));
+      : toDisplayedSecond(expiresAt - now);
 
   return (
     <SidebarScreenLayout>
