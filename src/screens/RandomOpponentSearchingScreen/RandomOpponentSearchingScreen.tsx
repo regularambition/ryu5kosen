@@ -4,6 +4,7 @@ import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/C
 import { MatchMakingRequestStatus } from '../../../functions/src/shared';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
 import { joinRandomMatchQueue } from '../../api/functions';
+import { monitorStatus } from '../../api/monitoring';
 // import { ScreenId } from '../../types/ScreenId';
 
 function RandomOpponentSearchingScreen() {
@@ -32,7 +33,7 @@ function RandomOpponentSearchingScreen() {
   // const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    let active = true;
+    const unsub = monitorStatus(searchId, setStatus);
 
     async function joinQueue() {
       try {
@@ -40,22 +41,18 @@ function RandomOpponentSearchingScreen() {
           searchId,
           previousSearchId: null,
         });
-
-        if (active) {
-          setStatus(data.status);
-        }
+        console.log(data.searchId);
       } catch (error) {
         console.error('待機キューへの参加に失敗しました', error);
-        // if (active) {
-        //   setErrorMessage('対戦相手の検索を開始できませんでした。');
-        // }
       }
     }
 
     void joinQueue();
 
     return () => {
-      active = false;
+      if (unsub) {
+        unsub();
+      }
     };
   }, [searchId]);
 
