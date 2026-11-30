@@ -1,4 +1,5 @@
 import InBattleScreenLayout from '../../components/layouts/InBattleScreenLayout';
+import IntroField from './components/IntroField';
 import LeftSidebar from './components/LeftSidebar';
 import ManaDisplayUi from './components/ManaDisplayUi';
 import RightSidebar from './components/RightSidebar';
@@ -23,7 +24,7 @@ function InBattleScreen() {
       bottomLeft={<ManaDisplayUi numberOfMana={2} isBottom={true} />}
       bottomRight={<ScoreDisplayUi numberOfScore={4} isBottom={true} />}
     >
-      D
+      <IntroField opponentName="sampleOpponent" />
     </InBattleScreenLayout>
   );
 }
