@@ -147,3 +147,14 @@
 
   background-image: radial-gradient(#82c20e, #9af373 0%, #fb6e5a);
 }
+
+.bottomUi {
+  color: #040e24;
+}
+
+.in-battle-layout__top-left:empty,
+.in-battle-layout__top-right:empty,
+.in-battle-layout__bottom-left:empty,
+.in-battle-layout__bottom-right:empty {
+  background-image: none;
+}
