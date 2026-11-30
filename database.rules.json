@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        "userName": {
+          ".read": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "randomMatchWaitingEntries": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

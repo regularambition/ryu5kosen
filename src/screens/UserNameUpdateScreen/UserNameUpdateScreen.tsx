@@ -35,7 +35,9 @@ function UserNameUpdateScreen() {
   };
 
   const handleConfirm = async () => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      return;
+    }
 
     savingRef.current = true;
     setIsSaving(true);

@@ -1,0 +1,9 @@
+.search-message {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.search-message > h2,
+.search-message > h6 {
+  margin: 0;
+}

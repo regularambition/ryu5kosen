@@ -35,4 +35,11 @@ import { initializeApp } from 'firebase-admin/app';
 
 initializeApp();
 
-export { updateUserName } from './exported';
+export {
+  updateUserName,
+  joinRandomMatchQueue,
+  scheduleMatchMakingTimeout,
+  expireRandomMatchWaitingEntry,
+  matchWaitingPlayers,
+  cancelWaitingEntry,
+} from './exported';
