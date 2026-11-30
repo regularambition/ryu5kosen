@@ -4,6 +4,7 @@ import './ButtonWithIcon.css';
 type ButtonWithIconProps = {
   iconSrc: string;
   ariaLabel: string;
+  isSelectedActionButtonInBattle?: boolean | undefined;
 } & Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'children' | 'aria-label' | 'className'
@@ -12,6 +13,7 @@ type ButtonWithIconProps = {
 function ButtonWithIcon({
   iconSrc,
   ariaLabel,
+  isSelectedActionButtonInBattle = undefined,
   type = 'button',
   ...buttonProps
 }: ButtonWithIconProps) {
@@ -19,6 +21,11 @@ function ButtonWithIcon({
     <button
       {...buttonProps}
       className="button-with-icon"
+      role={
+        isSelectedActionButtonInBattle === undefined
+          ? undefined
+          : `${isSelectedActionButtonInBattle ? '' : 'not-'}selected-action-in-battle`
+      }
       type={type}
       aria-label={ariaLabel}
     >

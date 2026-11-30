@@ -11,6 +11,7 @@ import {
   attackIcon,
   beamIcon,
 } from '../../asset_path_reference/images/player_choice';
+import SelectingField from './components/SelectingField';
 
 function InBattleScreen() {
   const [fieldType, setFieldType] = useState(0);
@@ -20,7 +21,7 @@ function InBattleScreen() {
       needToBeBackArrowDisplayed={true}
       needToBeResignDisplayed={true}
       onResign={() => {
-        setFieldType((lastFieldType) => (lastFieldType + 1) % 3);
+        setFieldType((lastFieldType) => (lastFieldType + 1) % 4);
       }}
     />
   );
@@ -32,6 +33,8 @@ function InBattleScreen() {
       return <IntroField opponentName="sampleOpponent" />;
     } else if (fieldType === 1) {
       return <AfterGameField isWinnerHost={true} />;
+    } else if (fieldType === 2) {
+      return <SelectingField selectedAction="attack" />;
     } else {
       return (
         <ShowdownField

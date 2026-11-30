@@ -33,6 +33,7 @@ export function ShowdownField({
 }: ShowdownFieldProps) {
   return (
     <>
+      <h2>Showdown</h2>
       <div className="all-choice-area">
         <ChoiceInfoDiv
           iconSrc={hostChoiceIconSrc}
