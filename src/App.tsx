@@ -10,12 +10,15 @@ import CreditsScreen from './screens/CreditsScreen/CreditsScreen';
 import HowToPlayScreen from './screens/HowToPlayScreen/HowToPlayScreen';
 import MatchTypeSelectScreen from './screens/MatchTypeSelectScreen/MatchTypeSelectScreen';
 import RandomOpponentSearchingScreen from './screens/RandomOpponentSearchingScreen/RandomOpponentSearchingScreen';
+import { useReloadPrevention } from './hooks/useReloadPrevention';
 
 const GAME_LOCK_NAME = 'ryu5kosen:game-session';
 
 function App() {
   const { currentScreen, navigate } = useScreenNavigation();
   const isGameTitleScreen = currentScreen === ScreenId.GAME_TITLE;
+
+  useReloadPrevention(!isGameTitleScreen);
 
   const getRenderedScreen = () => {
     if (currentScreen === ScreenId.GAME_TITLE) {

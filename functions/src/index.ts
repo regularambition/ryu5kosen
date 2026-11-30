@@ -41,4 +41,5 @@ export {
   scheduleMatchMakingTimeout,
   expireRandomMatchWaitingEntry,
   matchWaitingPlayers,
+  cancelWaitingEntry,
 } from './exported';

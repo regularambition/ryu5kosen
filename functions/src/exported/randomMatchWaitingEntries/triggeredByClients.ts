@@ -2,11 +2,12 @@ import { getDatabase } from 'firebase-admin/database';
 import { HttpsError, onCall } from 'firebase-functions/https';
 import { getInvalidArgumentError, getUnauthenticatedError } from '../../hidden';
 import {
-  databaseColumns,
   RandomMatchWaitingEntryStatus as Status,
   region,
+  databasePaths,
 } from '../../shared';
 import type {
+  CancelWaitingEntryRequest,
   JoinRandomMatchQueueRequest,
   RandomMatchWaitingEntry,
 } from '../../shared';
@@ -21,7 +22,7 @@ const SEARCH_DURATION_MS = 60_000;
 
 function queueRef() {
   return getDatabase().ref(
-    databaseColumns.randomMatchWaitingEntries.nameOfTable,
+    databasePaths.randomMatchWaitingEntries.rootOfTable(),
   );
 }
 
@@ -95,21 +96,11 @@ export const joinRandomMatchQueue = onCall<JoinRandomMatchQueueRequest>(
   },
 );
 
-type LeaveInput = {
-  searchId: string;
-  reason: 'timeout' | 'cancel';
-};
-
-export const leaveRandomMatchQueue = onCall<LeaveInput>(
+export const cancelWaitingEntry = onCall<CancelWaitingEntryRequest>(
   { region },
   async (request): Promise<Entry | null> => {
     const uid = requireUid(request.auth?.uid);
     const searchId = requireSearchId(request.data?.searchId);
-    const reason = request.data.reason;
-
-    if (reason !== 'timeout' && reason !== 'cancel') {
-      throw getInvalidArgumentError('reason');
-    }
 
     const result = await queueRef()
       .child(uid)
@@ -122,15 +113,11 @@ export const leaveRandomMatchQueue = onCall<LeaveInput>(
           return mine;
         }
 
-        if (reason === 'cancel') {
-          return { ...mine, status: Status.CANCELLED };
+        // 既にタイムアウト時刻を迎えている場合はタイムアウトが優先される
+        if (mine.expiresAt <= Date.now()) {
+          return { ...mine, status: Status.TIMED_OUT };
         }
-
-        // タイムアウトの判定にはサーバー側の時計を使う。
-        if (Date.now() < mine.expiresAt) {
-          return mine;
-        }
-        return { ...mine, status: Status.TIMED_OUT };
+        return { ...mine, status: Status.CANCELLED };
       });
 
     const mine = result.snapshot.val() as Entry | null;
