@@ -1,4 +1,6 @@
 .in-battle-layout {
+  background-image: url('../../assets/images/background/fuyuhatoba.jpg');
+
   /* 親の ScreenLayout は縦方向の Flexbox。利用できる高さと幅を使う */
   flex: 1;
   align-self: stretch;
@@ -27,12 +29,38 @@
 
 .in-battle-layout__left {
   grid-area: left;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+
+  /* 横方向は中央揃え */
+  align-items: center;
+
+  /* 縦方向は上寄せ */
+  justify-content: flex-start;
+
+  gap: 8px;
+
+  min-width: 0;
+  min-height: 0;
+  padding-top: 16px;
 }
 
 .in-battle-layout__right {
   grid-area: right;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+
+  /* 横方向は中央揃え */
+  align-items: center;
+
+  /* 縦方向は上寄せ */
+  justify-content: flex-start;
+
+  gap: 8px;
+
+  min-width: 0;
+  min-height: 0;
+  padding-top: 16px;
 }
 
 .in-battle-layout__top-left {

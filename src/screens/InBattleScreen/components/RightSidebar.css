@@ -1,0 +1,17 @@
+.right-sidebar-icon__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: none;
+  border: 0;
+  /* 自身の縦横比を維持しつつ親要素の枠内に全体が収まるように自動で縮小・拡大 */
+  object-fit: contain;
+
+  /* ドラッグされた時にimg要素が選択されないようにする */
+  user-select: none;
+}
+
+p {
+  margin: 0;
+  font-size: 28px;
+}

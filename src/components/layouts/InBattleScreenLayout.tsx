@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import './InBattleScreenLayout.css';
 
 type InBattleScreenLayoutProps = {
-  left: ReactNode;
-  right: ReactNode;
-  topLeft: ReactNode;
-  topRight: ReactNode;
-  bottomLeft: ReactNode;
-  bottomRight: ReactNode;
+  left?: ReactNode;
+  right?: ReactNode;
+  topLeft?: ReactNode;
+  topRight?: ReactNode;
+  bottomLeft?: ReactNode;
+  bottomRight?: ReactNode;
   children: ReactNode;
 };
 
