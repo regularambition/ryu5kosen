@@ -6,6 +6,11 @@ import ManaDisplayUi from './components/ManaDisplayUi';
 import RightSidebar from './components/RightSidebar';
 import ScoreDisplayUi from './components/ScoreDisplayUi';
 import AfterGameField from './components/AfterGameField';
+import ShowdownField from './components/ShowdownField';
+import {
+  attackIcon,
+  beamIcon,
+} from '../../asset_path_reference/images/player_choice';
 
 function InBattleScreen() {
   const [fieldType, setFieldType] = useState(0);
@@ -15,7 +20,7 @@ function InBattleScreen() {
       needToBeBackArrowDisplayed={true}
       needToBeResignDisplayed={true}
       onResign={() => {
-        setFieldType((lastFieldType) => 1 - lastFieldType);
+        setFieldType((lastFieldType) => (lastFieldType + 1) % 3);
       }}
     />
   );
@@ -25,8 +30,15 @@ function InBattleScreen() {
   const getDisplayedField = () => {
     if (fieldType === 0) {
       return <IntroField opponentName="sampleOpponent" />;
-    } else {
+    } else if (fieldType === 1) {
       return <AfterGameField isWinnerHost={true} />;
+    } else {
+      return (
+        <ShowdownField
+          hostChoiceIconSrc={beamIcon}
+          guestChoiceIconSrc={attackIcon}
+        />
+      );
     }
   };
 
