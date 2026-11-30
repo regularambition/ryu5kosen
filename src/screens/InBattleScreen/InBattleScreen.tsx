@@ -16,10 +16,10 @@ function InBattleScreen() {
     <InBattleScreenLayout
       left={lsbar}
       right={rsbar}
-      topLeft="C1"
-      topRight="C2"
-      bottomLeft="E1"
-      bottomRight="E2"
+      topLeft={<h6>1マナ</h6>}
+      topRight={<h6>0点</h6>}
+      bottomLeft={<h6>3マナ</h6>}
+      bottomRight={<h6>2点</h6>}
     >
       D
     </InBattleScreenLayout>
