@@ -44,4 +44,6 @@ export {
   cancelWaitingEntry,
   schedulePhaseShift,
   shiftPhase,
+  submitSelectedAction,
+  finalizeSubmittedTurn,
 } from './exported';

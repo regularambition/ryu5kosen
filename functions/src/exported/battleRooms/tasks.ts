@@ -1,5 +1,6 @@
 import { getDatabase } from 'firebase-admin/database';
 import {
+  BattleActionChoiceValidator,
   BattleActions,
   BattlePhases,
   BattleRoomsPublic,
@@ -15,6 +16,8 @@ import { onTaskDispatched } from 'firebase-functions/tasks';
 import { getFunctions } from 'firebase-admin/functions';
 import { onValueWritten } from 'firebase-functions/database';
 import { generateTaskName } from '../../hidden';
+
+const INITIAL_MANA = 1;
 
 export function createInitialBattleRoom(
   host: BattlePlayer,
@@ -39,8 +42,8 @@ export function createInitialBattleRoom(
         [col.turnNo]: 0,
         [col.hostAction]: BattleActions.CHARGE.name,
         [col.guestAction]: BattleActions.CHARGE.name,
-        [col.hostMana]: 1,
-        [col.guestMana]: 1,
+        [col.hostMana]: INITIAL_MANA,
+        [col.guestMana]: INITIAL_MANA,
         [col.hostScore]: 0,
         [col.guestScore]: 0,
       },
@@ -117,6 +120,102 @@ export const shiftPhase = onTaskDispatched<PhaseShiftTask>(
           currentPhase: BattlePhases.SELECTING.name,
           submissionDeadline: deadline,
           nextPhaseAt: deadline,
+        };
+      },
+    );
+  },
+);
+
+type PlayableAction = Exclude<BattleActions, typeof BattleActions.NOT_YET>;
+
+function scoreGain(action: PlayableAction, opponent: PlayableAction): number {
+  if (
+    opponent === BattleActions.CHARGE ||
+    (action === BattleActions.BEAM && opponent === BattleActions.DEFENSE)
+  ) {
+    return action.scoreGain;
+  }
+  return 0;
+}
+
+export const finalizeSubmittedTurn = onValueWritten(
+  {
+    ref: `/${databaseColumns.battleRooms.nameOfTable}/{matchId}/${databaseColumns.battleRooms.private}/${databaseColumns.battleRooms.pendingTurn}`,
+    region,
+    retry: true,
+  },
+  async (event) => {
+    const submitted = event.data.after.val() as
+      BattleRooms['private']['pendingTurn'] | null;
+    if (
+      !submitted ||
+      submitted.hostAction === BattleActions.NOT_YET.name ||
+      submitted.guestAction === BattleActions.NOT_YET.name
+    ) {
+      return;
+    }
+
+    const roomRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfRoom(event.params.matchId),
+    );
+    await roomRef.transaction(
+      (room: BattleRooms | null): BattleRooms | null => {
+        if (!room || room.public.currentPhase !== BattlePhases.SELECTING.name) {
+          return room;
+        }
+        const pending = room.private.pendingTurn;
+        const last = room.public.latestFixedTurn;
+        if (
+          pending.turnNo !== submitted.turnNo ||
+          pending.turnNo !== last.turnNo + 1
+        ) {
+          return room;
+        }
+
+        const host = BattleActionChoiceValidator.fromName(pending.hostAction);
+        const guest = BattleActionChoiceValidator.fromName(pending.guestAction);
+        if (
+          !host ||
+          !guest ||
+          !BattleActionChoiceValidator.isValid(host, last.hostMana) ||
+          !BattleActionChoiceValidator.isValid(guest, last.guestMana)
+        ) {
+          return room;
+        }
+
+        const hostPoints = scoreGain(host, guest);
+        const guestPoints = scoreGain(guest, host);
+        const hasTurnWinner = hostPoints > 0 || guestPoints > 0;
+
+        return {
+          ...room,
+          public: {
+            ...room.public,
+            latestFixedTurn: {
+              turnNo: pending.turnNo,
+              hostAction: host.name,
+              guestAction: guest.name,
+              hostMana: hasTurnWinner
+                ? INITIAL_MANA
+                : last.hostMana - host.manaConsumption,
+              guestMana: hasTurnWinner
+                ? INITIAL_MANA
+                : last.guestMana - guest.manaConsumption,
+              hostScore: last.hostScore + hostPoints,
+              guestScore: last.guestScore + guestPoints,
+            },
+            currentPhase: BattlePhases.SHOWDOWN.name,
+            nextPhaseAt: Date.now() + BattlePhases.SHOWDOWN.durationMilliSec,
+            submissionDeadline: -1,
+          },
+          private: {
+            ...room.private,
+            pendingTurn: {
+              turnNo: pending.turnNo + 1,
+              hostAction: BattleActions.NOT_YET.name,
+              guestAction: BattleActions.NOT_YET.name,
+            },
+          },
         };
       },
     );

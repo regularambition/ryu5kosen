@@ -7,12 +7,15 @@ import { ChargeButton } from './buttons/ChargeButton';
 import { DefenseButton } from './buttons/DefenseButton';
 import { BattleActions } from '../../../../functions/src/shared';
 import { useTime } from '../../../contexts/TimeContext';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
+import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
+import { submitSelectedAction } from '../../../api/functions';
 
 export type SelectingFieldProps = {
   selectedAction: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
   submitForciblyAt: number;
+  turnNo: number | undefined;
   onCharge: () => void;
   onDefense: () => void;
   onAttack: () => void;
@@ -22,6 +25,7 @@ export type SelectingFieldProps = {
 export function SelectingField({
   selectedAction,
   submitForciblyAt,
+  turnNo,
   onCharge,
   onDefense,
   onAttack,
@@ -29,6 +33,66 @@ export function SelectingField({
 }: SelectingFieldProps) {
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
+  const { matchId, isHost } = useCurrentMatch();
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'sending' | 'sent'>(
+    'idle',
+  );
+  const submitLocked = useRef(false);
+
+  async function handleSubmit() {
+    if (submitLocked.current || matchId === null || turnNo === undefined) {
+      return;
+    }
+
+    submitLocked.current = true;
+    setSubmitStatus('sending');
+
+    try {
+      const { data } = await submitSelectedAction({
+        matchId,
+        isHost,
+        turnNo,
+        action: selectedAction,
+      });
+
+      if (data.isSuccess) {
+        setSubmitStatus('sent');
+        return; // このターンは提出済みなのでロックを維持する
+      }
+
+      console.warn(data.detail);
+    } catch (error) {
+      console.error(error);
+    }
+
+    // サーバーからの拒否または通信失敗。手動で再試行できるようにする。
+    submitLocked.current = false;
+    setSubmitStatus('idle');
+  }
+
+  const onSubmissionDeadline = useEffectEvent(() => {
+    void handleSubmit();
+  });
+
+  const clockReady = now !== null;
+
+  useEffect(() => {
+    if (!clockReady || matchId === null || turnNo === undefined) {
+      return;
+    }
+
+    const serverNow = currentTime();
+    if (serverNow === null) {
+      return;
+    }
+
+    const delayMs = Math.max(0, submitForciblyAt - serverNow);
+    const timerId = window.setTimeout(() => {
+      onSubmissionDeadline();
+    }, delayMs);
+
+    return () => window.clearTimeout(timerId);
+  }, [clockReady, currentTime, matchId, turnNo, submitForciblyAt]);
 
   useEffect(() => {
     const timerId = startCountDownUi(() => {
@@ -55,7 +119,8 @@ export function SelectingField({
         event.isComposing ||
         event.ctrlKey ||
         event.altKey ||
-        event.metaKey
+        event.metaKey ||
+        submitStatus !== 'idle'
       ) {
         return;
       }
@@ -76,32 +141,41 @@ export function SelectingField({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCharge, onDefense, onAttack, onBeam]);
+  }, [onCharge, onDefense, onAttack, onBeam, submitStatus]);
 
   const rem = now === null ? null : toDisplayedSecond(submitForciblyAt - now);
+
+  const handleOnClick = (process: () => void) => {
+    if (submitStatus !== 'idle') {
+      return;
+    }
+    process();
+  };
 
   return (
     <>
       <div className="action-button-area">
         <ChargeButton
-          onClick={onCharge}
+          onClick={() => handleOnClick(onCharge)}
           isSelected={selectedAction === BattleActions.CHARGE}
         />
         <DefenseButton
-          onClick={onDefense}
+          onClick={() => handleOnClick(onDefense)}
           isSelected={selectedAction === BattleActions.DEFENSE}
         />
         <AttackButton
-          onClick={onAttack}
+          onClick={() => handleOnClick(onAttack)}
           isSelected={selectedAction === BattleActions.ATTACK}
         />
         <BeamButton
-          onClick={onBeam}
+          onClick={() => handleOnClick(onBeam)}
           isSelected={selectedAction === BattleActions.BEAM}
         />
       </div>
       <h6>{rem === null ? '' : `強制決定まで残り${rem}秒`}</h6>
-      <PlainButton onClick={() => alert('決定処理')}>決定</PlainButton>
+      <PlainButton onClick={handleSubmit} disabled={submitStatus !== 'idle'}>
+        {submitStatus === 'sent' ? '提出済み' : '決定'}
+      </PlainButton>
     </>
   );
 }

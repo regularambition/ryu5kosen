@@ -105,6 +105,11 @@ function InBattleScreen() {
           submitForciblyAt={
             room.submissionDeadline - SUBMISSION_DEADLINE_BUFFER_MS
           }
+          turnNo={
+            typeof latestFixedTurn?.turnNo === 'number'
+              ? latestFixedTurn.turnNo + 1
+              : undefined
+          }
           onCharge={() => selectActionIfValid(BattleActions.CHARGE)}
           onDefense={() => selectActionIfValid(BattleActions.DEFENSE)}
           onAttack={() => selectActionIfValid(BattleActions.ATTACK)}
