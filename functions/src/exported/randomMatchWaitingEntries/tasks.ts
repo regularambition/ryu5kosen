@@ -11,7 +11,7 @@ import {
 import type { RandomMatchWaitingEntry } from '../../shared';
 import { logger } from 'firebase-functions';
 import { randomUUID } from 'node:crypto';
-import { BattlePhases } from '../../shared/database/types/battleRooms';
+import { createInitialBattleRoom } from '../battleRooms/tasks';
 
 type TimeoutTask = {
   uid: string;
@@ -153,31 +153,16 @@ async function createMatchIfPossible(uid: string, searchId: string) {
       }
 
       // 待機中の相手を host、イベントの起点となった本人を guest にする。
-      const player = (playerUid: string) => {
-        const userName = root.users?.[playerUid]?.userName;
-        return userName === undefined
-          ? { uid: playerUid }
-          : { uid: playerUid, userName };
-      };
-
-      rooms[matchId] = {
-        [databaseColumns.battleRooms.public]: {
-          [databaseColumns.battleRooms.host]: player(otherUid),
-          [databaseColumns.battleRooms.guest]: player(uid),
-          [databaseColumns.battleRooms.phase]: BattlePhases.INTRO.name,
-          [databaseColumns.battleRooms.startNextPhaseAt]:
-            Date.now() + BattlePhases.INTRO.durationMilliSec,
-        },
-        [databaseColumns.battleRooms.private]: {
-          [databaseColumns.battleRooms.reconnectability]: {
-            [otherUid]: true,
-            [uid]: true,
-          },
-          [databaseColumns.battleRooms.pendingTurn]: {
-            [databaseColumns.battleRooms.turnNo]: 1,
-          },
-        },
-      };
+      const col = databaseColumns.battleRooms;
+      const player = (playerUid: string) => ({
+        [col.uid]: playerUid,
+        [col.userName]: root.users?.[playerUid]?.userName ?? 'Player',
+      });
+      rooms[matchId] = createInitialBattleRoom(
+        player(otherUid),
+        player(uid),
+        now,
+      );
 
       root.battleRooms = rooms;
       queue[otherUid] = { ...other, status: Status.MATCHED, matchId };

@@ -1,3 +1,5 @@
+import { databaseColumns } from '../columns';
+
 export const BattlePhases = {
   INTRO: { name: 'intro', durationMilliSec: 8000 },
   SELECTING: { name: 'selecting', durationMilliSec: 20_000 },
@@ -6,4 +8,93 @@ export const BattlePhases = {
   DISPERSED: { name: 'dispersed', durationMilliSec: 1 },
 } as const;
 
+export const BattleActions = {
+  ATTACK: { name: 'attack', manaConsumption: 1, scoreGain: 1 },
+  BEAM: { name: 'beam', manaConsumption: 5, scoreGain: 2 },
+  CHARGE: { name: 'charge', manaConsumption: -1, scoreGain: 0 },
+  DEFENSE: { name: 'defense', manaConsumption: 0, scoreGain: 0 },
+  NOT_YET: { name: '????????', manaConsumption: 0, scoreGain: 0 },
+} as const;
+
+export const GameWinner = {
+  HOST: 'host won',
+  GUEST: 'guest won',
+  DRAW: 'draw',
+  NOT_YET: '????????',
+} as const;
+
 export type BattlePhases = (typeof BattlePhases)[keyof typeof BattlePhases];
+
+export type BattleActions = (typeof BattleActions)[keyof typeof BattleActions];
+
+export type GameWinner = (typeof GameWinner)[keyof typeof GameWinner];
+
+const col = databaseColumns.battleRooms;
+type ActionName = BattleActions['name'];
+type FixedAction = Exclude<ActionName, typeof BattleActions.NOT_YET.name>;
+
+export type BattlePlayer = {
+  [col.uid]: string;
+  [col.userName]: string;
+};
+
+type Turn<Action extends ActionName> = {
+  [col.turnNo]: number;
+  [col.hostAction]: Action;
+  [col.guestAction]: Action;
+};
+
+type FixedTurn = Turn<FixedAction> & {
+  [col.hostMana]: number;
+  [col.guestMana]: number;
+  [col.hostScore]: number;
+  [col.guestScore]: number;
+};
+
+declare const submissionDeadline: unique symbol;
+type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
+
+export function calculateSubmissionDeadline(
+  selectingStartedAt: number,
+): SubmissionDeadline {
+  const deadline = selectingStartedAt + BattlePhases.SELECTING.durationMilliSec;
+  if (
+    !Number.isSafeInteger(selectingStartedAt) ||
+    selectingStartedAt < 0 ||
+    !Number.isSafeInteger(deadline)
+  ) {
+    throw new RangeError('選択開始時刻は有効なミリ秒単位の時刻にしてください');
+  }
+  return deadline as SubmissionDeadline;
+}
+
+type PhaseState =
+  | {
+      [col.currentPhase]: typeof BattlePhases.SELECTING.name;
+      [col.submissionDeadline]: SubmissionDeadline;
+      [col.gameWinner]: typeof GameWinner.NOT_YET;
+    }
+  | {
+      [col.currentPhase]:
+        typeof BattlePhases.INTRO.name | typeof BattlePhases.SHOWDOWN.name;
+      [col.submissionDeadline]: -1;
+      [col.gameWinner]: typeof GameWinner.NOT_YET;
+    }
+  | {
+      [col.currentPhase]:
+        typeof BattlePhases.FINISHED.name | typeof BattlePhases.DISPERSED.name;
+      [col.submissionDeadline]: -1;
+      [col.gameWinner]: Exclude<GameWinner, typeof GameWinner.NOT_YET>;
+    };
+
+export type BattleRooms = {
+  [col.private]: {
+    [col.pendingTurn]: Turn<ActionName>;
+  };
+  [col.public]: Readonly<PhaseState> & {
+    [col.host]: BattlePlayer;
+    [col.guest]: BattlePlayer;
+    [col.nextPhaseAt]: number;
+    [col.latestFixedTurn]: FixedTurn;
+  };
+};
