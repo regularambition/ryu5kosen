@@ -8,7 +8,8 @@ export const databasePaths = {
   },
 
   randomMatchWaitingEntries: {
-    rootOfTable: () => `${databaseColumns.randomMatchWaitingEntries.nameOfTable}`,
+    rootOfTable: () =>
+      `${databaseColumns.randomMatchWaitingEntries.nameOfTable}`,
     rootOfEachUser: (uid: string) =>
       `${databasePaths.randomMatchWaitingEntries.rootOfTable()}/${uid}`,
     searchId: (uid: string) =>
@@ -19,5 +20,17 @@ export const databasePaths = {
       `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.expiresAt}`,
     matchId: (uid: string) =>
       `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.matchId}`,
+    isHost: (uid: string) =>
+      `${databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid)}/${databaseColumns.randomMatchWaitingEntries.isHost}`,
+  },
+
+  battleRooms: {
+    rootOfTable: () => `${databaseColumns.battleRooms.nameOfTable}`,
+    rootOfRoom: (matchId: string) =>
+      `${databasePaths.battleRooms.rootOfTable()}/${matchId}`,
+    rootOfPrivate: (matchId: string) =>
+      `${databasePaths.battleRooms.rootOfRoom(matchId)}/${databaseColumns.battleRooms.private}`,
+    rootOfPublic: (matchId: string) =>
+      `${databasePaths.battleRooms.rootOfRoom(matchId)}/${databaseColumns.battleRooms.public}`,
   },
 };

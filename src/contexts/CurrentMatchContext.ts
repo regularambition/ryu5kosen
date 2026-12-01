@@ -1,8 +1,14 @@
 import { createContext, useContext } from 'react';
 
+export type CurrentMatch = {
+  matchId: string;
+  isHost: boolean;
+};
+
 export type CurrentMatchContextValue = {
   matchId: string | null;
-  setMatchId: (matchId: string | null) => void;
+  isHost: boolean;
+  setCurrentMatch: (match: CurrentMatch | null) => void;
 };
 
 export const CurrentMatchContext = createContext<

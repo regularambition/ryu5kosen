@@ -10,6 +10,7 @@ export const databaseColumns = {
     status: 'status',
     expiresAt: 'expiresAt',
     matchId: 'matchId',
+    isHost: 'isHost',
   },
 
   battleRooms: {

@@ -1,40 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import InBattleScreenLayout from '../../components/layouts/InBattleScreenLayout';
 import IntroField from './components/IntroField';
 import LeftSidebar from './components/LeftSidebar';
 import ManaDisplayUi from './components/ManaDisplayUi';
 import RightSidebar from './components/RightSidebar';
 import ScoreDisplayUi from './components/ScoreDisplayUi';
-import AfterGameField from './components/AfterGameField';
+// import AfterGameField from './components/AfterGameField';
 import ShowdownField from './components/ShowdownField';
 import {
   attackIcon,
   beamIcon,
 } from '../../asset_path_reference/images/player_choice';
-import SelectingField from './components/SelectingField';
+// import SelectingField from './components/SelectingField';
+import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
+import {
+  BattlePhases,
+  type BattleRoomsPublic,
+} from '../../../functions/src/shared';
+import { monitorRoom } from '../../api/monitoring';
 
 function InBattleScreen() {
-  const [fieldType, setFieldType] = useState(0);
+  const { matchId, isHost } = useCurrentMatch();
+  const [room, setRoom] = useState<BattleRoomsPublic | null>(null);
 
-  const lsbar = (
-    <LeftSidebar
-      needToBeBackArrowDisplayed={true}
-      needToBeResignDisplayed={true}
-      onResign={() => {
-        setFieldType((lastFieldType) => (lastFieldType + 1) % 4);
-      }}
-    />
-  );
+  useEffect(() => {
+    if (matchId === null) {
+      return;
+    }
 
-  const rsbar = <RightSidebar numberOfSpectators={3} />;
+    const unsub = monitorRoom(matchId, (updatedRoom) => {
+      setRoom(updatedRoom);
+    });
+
+    return () => {
+      if (unsub) {
+        unsub();
+      }
+    };
+  }, [matchId]);
+
+  useEffect(() => {
+    console.log(JSON.stringify(room, null, 2));
+  }, [room]);
 
   const getDisplayedField = () => {
-    if (fieldType === 0) {
-      return <IntroField opponentName="sampleOpponent" />;
-    } else if (fieldType === 1) {
-      return <AfterGameField isWinnerHost={true} />;
-    } else if (fieldType === 2) {
-      return <SelectingField selectedAction="attack" />;
+    if (room === null) {
+      return <></>;
+    }
+
+    if (room.currentPhase === BattlePhases.INTRO.name) {
+      const opponent = isHost ? room.guest : room.host;
+      return <IntroField opponentName={opponent.userName} />;
     } else {
       return (
         <ShowdownField
@@ -47,8 +63,14 @@ function InBattleScreen() {
 
   return (
     <InBattleScreenLayout
-      left={lsbar}
-      right={rsbar}
+      left={
+        <LeftSidebar
+          needToBeBackArrowDisplayed={false}
+          needToBeResignDisplayed={true}
+          onResign={() => alert('後々降参機能を実装予定')}
+        />
+      }
+      right={<RightSidebar numberOfSpectators={undefined} />}
       topLeft={<ManaDisplayUi numberOfMana={1} isBottom={false} />}
       topRight={<ScoreDisplayUi numberOfScore={0} isBottom={false} />}
       bottomLeft={<ManaDisplayUi numberOfMana={2} isBottom={true} />}

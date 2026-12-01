@@ -12,11 +12,16 @@ export type RandomMatchWaitingEntry = {
   searchId: string;
   expiresAt: number;
 } & (
-  | { status: typeof RandomMatchWaitingEntryStatus.MATCHED; matchId: string }
+  | {
+      status: typeof RandomMatchWaitingEntryStatus.MATCHED;
+      matchId: string;
+      isHost: boolean;
+    }
   | {
       status: Exclude<
         RandomMatchWaitingEntryStatus,
         typeof RandomMatchWaitingEntryStatus.MATCHED
       >;
+      isHost: false;
     }
 );

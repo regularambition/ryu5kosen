@@ -87,14 +87,16 @@ type PhaseState =
       [col.gameWinner]: Exclude<GameWinner, typeof GameWinner.NOT_YET>;
     };
 
+export type BattleRoomsPublic = Readonly<PhaseState> & {
+  [col.host]: BattlePlayer;
+  [col.guest]: BattlePlayer;
+  [col.nextPhaseAt]: number;
+  [col.latestFixedTurn]: FixedTurn;
+};
+
 export type BattleRooms = {
   [col.private]: {
     [col.pendingTurn]: Turn<ActionName>;
   };
-  [col.public]: Readonly<PhaseState> & {
-    [col.host]: BattlePlayer;
-    [col.guest]: BattlePlayer;
-    [col.nextPhaseAt]: number;
-    [col.latestFixedTurn]: FixedTurn;
-  };
+  [col.public]: BattleRoomsPublic;
 };

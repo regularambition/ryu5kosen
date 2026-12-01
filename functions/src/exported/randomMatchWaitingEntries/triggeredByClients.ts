@@ -76,6 +76,7 @@ export const joinRandomMatchQueue = onCall<JoinRandomMatchQueueRequest>(
       queue[uid] = {
         searchId,
         status: Status.WAITING,
+        isHost: false,
         expiresAt: now + SEARCH_DURATION_MS,
       };
 
@@ -115,9 +116,9 @@ export const cancelWaitingEntry = onCall<CancelWaitingEntryRequest>(
 
         // 既にタイムアウト時刻を迎えている場合はタイムアウトが優先される
         if (mine.expiresAt <= Date.now()) {
-          return { ...mine, status: Status.TIMED_OUT };
+          return { ...mine, status: Status.TIMED_OUT, isHost: false };
         }
-        return { ...mine, status: Status.CANCELLED };
+        return { ...mine, status: Status.CANCELLED, isHost: false };
       });
 
     const mine = result.snapshot.val() as Entry | null;

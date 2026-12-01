@@ -87,7 +87,7 @@ export const expireRandomMatchWaitingEntry = onTaskDispatched<TimeoutTask>(
         return current;
       }
 
-      return { ...current, status: Status.TIMED_OUT };
+      return { ...current, status: Status.TIMED_OUT, isHost: false };
     });
 
     logger.info(
@@ -165,8 +165,13 @@ async function createMatchIfPossible(uid: string, searchId: string) {
       );
 
       root.battleRooms = rooms;
-      queue[otherUid] = { ...other, status: Status.MATCHED, matchId };
-      queue[uid] = { ...mine, status: Status.MATCHED, matchId };
+      queue[otherUid] = {
+        ...other,
+        status: Status.MATCHED,
+        matchId,
+        isHost: true,
+      };
+      queue[uid] = { ...mine, status: Status.MATCHED, matchId, isHost: false };
       return root;
     });
 }

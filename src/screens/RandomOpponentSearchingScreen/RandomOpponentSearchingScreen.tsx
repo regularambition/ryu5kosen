@@ -23,7 +23,7 @@ import { ScreenId } from '../../types/ScreenId';
 
 function RandomOpponentSearchingScreen() {
   const { goBack, navigate } = useScreenNavigation();
-  const { setMatchId } = useCurrentMatch();
+  const { setCurrentMatch } = useCurrentMatch();
   const { currentTime } = useTime();
   const [search, setSearch] = useState<JoinRandomMatchQueueRequest>(() => ({
     searchId: crypto.randomUUID(),
@@ -54,6 +54,7 @@ function RandomOpponentSearchingScreen() {
       ? currentEntry.matchId
       : null;
   const expiresAt = currentEntry?.expiresAt ?? null;
+  const isHost = currentEntry?.isHost;
   const [isCancelSelected, setIsCancelSelected] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
   const [isCancelProcessing, setIsCancelProcessing] = useState(false);
@@ -217,20 +218,20 @@ function RandomOpponentSearchingScreen() {
   }, [cancelFailed, status, goBack]);
 
   useEffect(() => {
-    if (matchedId === null) {
+    if (matchedId === null || typeof isHost !== 'boolean') {
       return;
     }
 
     const DELAY_MS = 2000;
     const timerId = window.setTimeout(() => {
-      setMatchId(matchedId);
+      setCurrentMatch({ matchId: matchedId, isHost });
       navigate(ScreenId.IN_BATTLE);
     }, DELAY_MS);
 
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [matchedId, navigate, setMatchId]);
+  }, [matchedId, isHost, navigate, setCurrentMatch]);
 
   const handleWhenFailureDialogOK = () => {
     if (joinFailureInfo === null || currentEntry !== null) {

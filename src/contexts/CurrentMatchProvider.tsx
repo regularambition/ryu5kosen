@@ -1,11 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import { CurrentMatchContext } from './CurrentMatchContext';
+import { CurrentMatchContext, type CurrentMatch } from './CurrentMatchContext';
 
 function CurrentMatchProvider({ children }: { children: ReactNode }) {
-  const [matchId, setMatchId] = useState<string | null>(null);
+  const [match, setCurrentMatch] = useState<CurrentMatch | null>(null);
 
   return (
-    <CurrentMatchContext value={{ matchId, setMatchId }}>
+    <CurrentMatchContext
+      value={{
+        matchId: match?.matchId ?? null,
+        isHost: match?.isHost ?? false,
+        setCurrentMatch,
+      }}
+    >
       {children}
     </CurrentMatchContext>
   );
