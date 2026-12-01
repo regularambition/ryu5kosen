@@ -16,10 +16,14 @@ export const BattleActions = {
   NOT_YET: { name: '????????', manaConsumption: 0, scoreGain: 0 },
 } as const;
 
-export const GameWinner = {
+export const TurnWinner = {
   HOST: 'host won',
   GUEST: 'guest won',
   DRAW: 'draw',
+} as const;
+
+export const GameWinner = {
+  ...TurnWinner,
   NOT_YET: '????????',
 } as const;
 
@@ -29,9 +33,14 @@ export type BattleActions = (typeof BattleActions)[keyof typeof BattleActions];
 
 export type GameWinner = (typeof GameWinner)[keyof typeof GameWinner];
 
+export type TurnWinner = (typeof TurnWinner)[keyof typeof TurnWinner];
+
 const col = databaseColumns.battleRooms;
 type ActionName = BattleActions['name'];
-type FixedAction = Exclude<ActionName, typeof BattleActions.NOT_YET.name>;
+export type FixedAction = Exclude<
+  ActionName,
+  typeof BattleActions.NOT_YET.name
+>;
 
 export type BattlePlayer = {
   [col.uid]: string;
@@ -49,6 +58,7 @@ type FixedTurn = Turn<FixedAction> & {
   [col.guestMana]: number;
   [col.hostScore]: number;
   [col.guestScore]: number;
+  [col.turnWinner]: TurnWinner;
 };
 
 declare const submissionDeadline: unique symbol;

@@ -32,6 +32,7 @@ export const databaseColumns = {
     guestMana: 'guestMana',
     hostScore: 'hostScore',
     guestScore: 'guestScore',
+    turnWinner: 'turnWinner',
     submissionDeadline: 'submissionDeadline',
     gameWinner: 'gameWinner',
   } as const,

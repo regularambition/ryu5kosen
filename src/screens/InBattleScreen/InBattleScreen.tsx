@@ -7,10 +7,6 @@ import RightSidebar from './components/RightSidebar';
 import ScoreDisplayUi from './components/ScoreDisplayUi';
 // import AfterGameField from './components/AfterGameField';
 import ShowdownField from './components/ShowdownField';
-import {
-  attackIcon,
-  beamIcon,
-} from '../../asset_path_reference/images/player_choice';
 import SelectingField from './components/SelectingField';
 import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
 import {
@@ -116,13 +112,24 @@ function InBattleScreen() {
           onBeam={() => selectActionIfValid(BattleActions.BEAM)}
         />
       );
-    } else {
+    } else if (room.currentPhase === BattlePhases.SHOWDOWN.name) {
       return (
         <ShowdownField
-          hostChoiceIconSrc={beamIcon}
-          guestChoiceIconSrc={attackIcon}
+          myAction={
+            isHost
+              ? room.latestFixedTurn.hostAction
+              : room.latestFixedTurn.guestAction
+          }
+          opponentAction={
+            isHost
+              ? room.latestFixedTurn.guestAction
+              : room.latestFixedTurn.hostAction
+          }
+          turnWinner={room.latestFixedTurn.turnWinner}
         />
       );
+    } else {
+      return <></>;
     }
   };
 

@@ -5,6 +5,7 @@ import {
   BattlePhases,
   BattleRoomsPublic,
   GameWinner,
+  TurnWinner,
   calculateSubmissionDeadline,
   databaseColumns,
   databasePaths,
@@ -46,6 +47,7 @@ export function createInitialBattleRoom(
         [col.guestMana]: INITIAL_MANA,
         [col.hostScore]: 0,
         [col.guestScore]: 0,
+        [col.turnWinner]: TurnWinner.DRAW,
       },
       [col.submissionDeadline]: -1,
       [col.gameWinner]: GameWinner.NOT_YET,
@@ -185,7 +187,12 @@ export const finalizeSubmittedTurn = onValueWritten(
 
         const hostPoints = scoreGain(host, guest);
         const guestPoints = scoreGain(guest, host);
-        const hasTurnWinner = hostPoints > 0 || guestPoints > 0;
+        const turnWinner =
+          hostPoints > 0
+            ? TurnWinner.HOST
+            : guestPoints > 0
+              ? TurnWinner.GUEST
+              : TurnWinner.DRAW;
 
         return {
           ...room,
@@ -195,14 +202,17 @@ export const finalizeSubmittedTurn = onValueWritten(
               turnNo: pending.turnNo,
               hostAction: host.name,
               guestAction: guest.name,
-              hostMana: hasTurnWinner
-                ? INITIAL_MANA
-                : last.hostMana - host.manaConsumption,
-              guestMana: hasTurnWinner
-                ? INITIAL_MANA
-                : last.guestMana - guest.manaConsumption,
+              hostMana:
+                turnWinner !== TurnWinner.DRAW
+                  ? INITIAL_MANA
+                  : last.hostMana - host.manaConsumption,
+              guestMana:
+                turnWinner !== TurnWinner.DRAW
+                  ? INITIAL_MANA
+                  : last.guestMana - guest.manaConsumption,
               hostScore: last.hostScore + hostPoints,
               guestScore: last.guestScore + guestPoints,
+              turnWinner: turnWinner,
             },
             currentPhase: BattlePhases.SHOWDOWN.name,
             nextPhaseAt: Date.now() + BattlePhases.SHOWDOWN.durationMilliSec,

@@ -10,6 +10,10 @@
 .choice-info-div {
   width: 15%;
 }
+.choice-info-div > h6 {
+  /* 上右下左の順 */
+  margin: 0 0 8px 0;
+}
 
 .choice-info-div__image {
   display: block;
@@ -29,10 +33,10 @@
   border: 4px solid;
 }
 
-.host-choice__image {
+.my-choice__image {
   border-image: radial-gradient(#82c20e, #9af373 0%, #fb6e5a) 30;
 }
 
-.guest-choice__image {
+.opponent-choice__image {
   border-image: radial-gradient(#82c20e, #040e24 0%, #2f268a) 30;
 }
