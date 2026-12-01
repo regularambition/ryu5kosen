@@ -9,6 +9,7 @@ import {
   type RandomMatchWaitingEntry,
 } from '../../../functions/src/shared';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
+import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
 import { useTime } from '../../contexts/TimeContext';
 import { joinRandomMatchQueue } from '../../api/functions';
 import { monitorStatus } from '../../api/monitoring';
@@ -18,9 +19,11 @@ import { startCountDownUi, toDisplayedSecond } from '../../repetitive';
 import { cancelWaitingEntry } from '../../api/functions/randomMatchWaitingEntries/cancelWaitingEntry';
 import FailureDialog from '../../components/ui/dialogs/FailureDialog/FailureDialog';
 import { FirebaseError } from 'firebase/app';
+import { ScreenId } from '../../types/ScreenId';
 
 function RandomOpponentSearchingScreen() {
-  const { goBack } = useScreenNavigation();
+  const { goBack, navigate } = useScreenNavigation();
+  const { setMatchId } = useCurrentMatch();
   const { currentTime } = useTime();
   const [search, setSearch] = useState<JoinRandomMatchQueueRequest>(() => ({
     searchId: crypto.randomUUID(),
@@ -46,6 +49,10 @@ function RandomOpponentSearchingScreen() {
   const [now, setNow] = useState<number | null>(null);
   const currentEntry = entry?.searchId === search.searchId ? entry : null;
   const status = currentEntry?.status;
+  const matchedId =
+    currentEntry?.status === RandomMatchWaitingEntryStatus.MATCHED
+      ? currentEntry.matchId
+      : null;
   const expiresAt = currentEntry?.expiresAt ?? null;
   const [isCancelSelected, setIsCancelSelected] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
@@ -208,6 +215,22 @@ function RandomOpponentSearchingScreen() {
       goBack();
     }
   }, [cancelFailed, status, goBack]);
+
+  useEffect(() => {
+    if (matchedId === null) {
+      return;
+    }
+
+    const DELAY_MS = 2000;
+    const timerId = window.setTimeout(() => {
+      setMatchId(matchedId);
+      navigate(ScreenId.IN_BATTLE);
+    }, DELAY_MS);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [matchedId, navigate, setMatchId]);
 
   const handleWhenFailureDialogOK = () => {
     if (joinFailureInfo === null || currentEntry !== null) {

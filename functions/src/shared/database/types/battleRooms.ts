@@ -1,5 +1,5 @@
 export const BattlePhases = {
-  INTRO: { name: 'intro', durationMilliSec: 5000 },
+  INTRO: { name: 'intro', durationMilliSec: 8000 },
   SELECTING: { name: 'selecting', durationMilliSec: 20_000 },
   SHOWDOWN: { name: 'showdown', durationMilliSec: 5000 },
   FINISHED: { name: 'finished', durationMilliSec: 20_000 },
