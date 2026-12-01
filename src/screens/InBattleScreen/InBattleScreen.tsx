@@ -50,7 +50,12 @@ function InBattleScreen() {
 
     if (room.currentPhase === BattlePhases.INTRO.name) {
       const opponent = isHost ? room.guest : room.host;
-      return <IntroField opponentName={opponent.userName} />;
+      return (
+        <IntroField
+          opponentName={opponent.userName}
+          startAt={room.nextPhaseAt}
+        />
+      );
     } else {
       return (
         <ShowdownField
