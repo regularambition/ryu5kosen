@@ -14,8 +14,10 @@ import {
 import SelectingField from './components/SelectingField';
 import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
 import {
+  BattleActionChoiceValidator,
   BattleActions,
   BattlePhases,
+  SUBMISSION_DEADLINE_BUFFER_MS,
   type BattleRoomsPublic,
 } from '../../../functions/src/shared';
 import { monitorRoom } from '../../api/monitoring';
@@ -47,6 +49,10 @@ function InBattleScreen() {
   const hostScore = latestFixedTurn?.hostScore;
   const guestMana = latestFixedTurn?.guestMana;
   const guestScore = latestFixedTurn?.guestScore;
+  const myMana = isHost ? hostMana : guestMana;
+  const myScore = isHost ? hostScore : guestScore;
+  const opponentMana = isHost ? guestMana : hostMana;
+  const opponentScore = isHost ? guestScore : hostScore;
 
   useEffect(() => {
     if (matchId === null) {
@@ -71,6 +77,14 @@ function InBattleScreen() {
     console.log(JSON.stringify(room, null, 2));
   }, [room]);
 
+  const selectActionIfValid = (
+    act: Exclude<BattleActions, typeof BattleActions.NOT_YET>,
+  ) => {
+    if (BattleActionChoiceValidator.isValid(act, myMana)) {
+      setSelectedAction(act);
+    }
+  };
+
   const getDisplayedField = () => {
     if (room === null) {
       return <></>;
@@ -88,11 +102,13 @@ function InBattleScreen() {
       return (
         <SelectingField
           selectedAction={selectedAction}
-          submissionDeadline={room.submissionDeadline}
-          onCharge={() => setSelectedAction(BattleActions.CHARGE)}
-          onDefense={() => setSelectedAction(BattleActions.DEFENSE)}
-          onAttack={() => setSelectedAction(BattleActions.ATTACK)}
-          onBeam={() => setSelectedAction(BattleActions.BEAM)}
+          submitForciblyAt={
+            room.submissionDeadline - SUBMISSION_DEADLINE_BUFFER_MS
+          }
+          onCharge={() => selectActionIfValid(BattleActions.CHARGE)}
+          onDefense={() => selectActionIfValid(BattleActions.DEFENSE)}
+          onAttack={() => selectActionIfValid(BattleActions.ATTACK)}
+          onBeam={() => selectActionIfValid(BattleActions.BEAM)}
         />
       );
     } else {
@@ -123,49 +139,25 @@ function InBattleScreen() {
       // #######################################
       topLeft={
         <ManaDisplayUi
-          numberOfMana={
-            !isManaScoreUiNeeded(room)
-              ? undefined
-              : isHost
-                ? guestMana
-                : hostMana
-          }
+          numberOfMana={!isManaScoreUiNeeded(room) ? undefined : opponentMana}
           isBottom={false}
         />
       }
       topRight={
         <ScoreDisplayUi
-          numberOfScore={
-            !isManaScoreUiNeeded(room)
-              ? undefined
-              : isHost
-                ? guestScore
-                : hostScore
-          }
+          numberOfScore={!isManaScoreUiNeeded(room) ? undefined : opponentScore}
           isBottom={false}
         />
       }
       bottomLeft={
         <ManaDisplayUi
-          numberOfMana={
-            !isManaScoreUiNeeded(room)
-              ? undefined
-              : isHost
-                ? hostMana
-                : guestMana
-          }
+          numberOfMana={!isManaScoreUiNeeded(room) ? undefined : myMana}
           isBottom={true}
         />
       }
       bottomRight={
         <ScoreDisplayUi
-          numberOfScore={
-            !isManaScoreUiNeeded(room)
-              ? undefined
-              : isHost
-                ? hostScore
-                : guestScore
-          }
+          numberOfScore={!isManaScoreUiNeeded(room) ? undefined : myScore}
           isBottom={true}
         />
       }

@@ -54,10 +54,15 @@ type FixedTurn = Turn<FixedAction> & {
 declare const submissionDeadline: unique symbol;
 type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
 
+export const SUBMISSION_DEADLINE_BUFFER_MS = 10_000;
+
 export function calculateSubmissionDeadline(
   selectingStartedAt: number,
 ): SubmissionDeadline {
-  const deadline = selectingStartedAt + BattlePhases.SELECTING.durationMilliSec;
+  const deadline =
+    selectingStartedAt +
+    BattlePhases.SELECTING.durationMilliSec +
+    SUBMISSION_DEADLINE_BUFFER_MS;
   if (
     !Number.isSafeInteger(selectingStartedAt) ||
     selectingStartedAt < 0 ||

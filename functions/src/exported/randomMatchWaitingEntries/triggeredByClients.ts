@@ -12,7 +12,7 @@ import type {
   RandomMatchWaitingEntry,
 } from '../../shared';
 import { logger } from 'firebase-functions';
-import { SearchIdValidator } from '../../shared/validators/SearchIdValidator';
+import { SearchIdValidator } from '../../shared/validators';
 
 type Entry = RandomMatchWaitingEntry;
 type Queue = Record<string, Entry>;

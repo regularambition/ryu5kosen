@@ -12,7 +12,7 @@ import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 
 export type SelectingFieldProps = {
   selectedAction: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
-  submissionDeadline: number;
+  submitForciblyAt: number;
   onCharge: () => void;
   onDefense: () => void;
   onAttack: () => void;
@@ -21,7 +21,7 @@ export type SelectingFieldProps = {
 
 export function SelectingField({
   selectedAction,
-  submissionDeadline,
+  submitForciblyAt,
   onCharge,
   onDefense,
   onAttack,
@@ -40,7 +40,45 @@ export function SelectingField({
     };
   }, [currentTime]);
 
-  const rem = now === null ? null : toDisplayedSecond(submissionDeadline - now);
+  useEffect(() => {
+    const shortcuts = new Map([
+      ['a', onCharge],
+      ['s', onDefense],
+      ['k', onAttack],
+      ['l', onBeam],
+    ]);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest('input, textarea, select'))
+      ) {
+        return;
+      }
+
+      const selectAction = shortcuts.get(event.key.toLowerCase());
+      if (selectAction) {
+        event.preventDefault();
+        selectAction();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCharge, onDefense, onAttack, onBeam]);
+
+  const rem = now === null ? null : toDisplayedSecond(submitForciblyAt - now);
 
   return (
     <>
