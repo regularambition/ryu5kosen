@@ -12,6 +12,7 @@ import type { RandomMatchWaitingEntry } from '../../shared';
 import { logger } from 'firebase-functions';
 import { randomUUID } from 'node:crypto';
 import { createInitialBattleRoom } from '../battleRooms/tasks';
+import { generateTaskName } from '../../hidden';
 
 type TimeoutTask = {
   uid: string;
@@ -20,7 +21,7 @@ type TimeoutTask = {
 };
 
 const table = databaseColumns.randomMatchWaitingEntries.nameOfTable;
-const taskName = `locations/${region}/functions/expireRandomMatchWaitingEntry`;
+const taskName = generateTaskName('expireRandomMatchWaitingEntry');
 
 export const scheduleMatchMakingTimeout = onValueWritten(
   { ref: `/${table}/{uid}`, region, retry: true },

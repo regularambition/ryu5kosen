@@ -42,4 +42,6 @@ export {
   expireRandomMatchWaitingEntry,
   matchWaitingPlayers,
   cancelWaitingEntry,
+  schedulePhaseShift,
+  shiftPhase,
 } from './exported';
