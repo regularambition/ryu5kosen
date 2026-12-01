@@ -13,6 +13,13 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
+    },
+    "battleRooms": {
+      "$matchId": {
+        "public": {
+          ".read": "auth != null && (auth.uid === data.child('host').child('uid').val() || auth.uid === data.child('guest').child('uid').val())"
+        }
+      }
     }
   }
 }
