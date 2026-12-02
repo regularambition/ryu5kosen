@@ -1,3 +1,14 @@
+@import url('../../../components/layouts/InBattleScreenLayout.css');
+
 h6 {
   margin: 0;
+}
+
+.this-client-won {
+  background-image: var(--my-background-image);
+  color: black;
+}
+
+.opponent-won {
+  background-image: var(--opponent-background-image);
 }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   BattleActions,
   TurnWinner,
@@ -10,7 +11,9 @@ import {
   defenseIcon,
 } from '../../../asset_path_reference/images/player_choice';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
+import { useTime } from '../../../contexts/TimeContext';
 import './ShowdownField.css';
+import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 
 type RoundOutcome = 'win' | 'lose' | 'draw';
 
@@ -61,14 +64,30 @@ export type ShowdownFieldProps = {
   myAction: FixedAction;
   opponentAction: FixedAction;
   turnWinner: TurnWinner;
+  nextPhaseAt: number;
 };
 
 export function ShowdownField({
   myAction,
   opponentAction,
   turnWinner,
+  nextPhaseAt,
 }: ShowdownFieldProps) {
   const { isHost } = useCurrentMatch();
+  const { currentTime } = useTime();
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timerId = startCountDownUi(() => {
+      setNow(currentTime());
+    });
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [currentTime]);
+
+  const rem = now === null ? null : toDisplayedSecond(nextPhaseAt - now);
 
   return (
     <>
@@ -85,7 +104,7 @@ export function ShowdownField({
           isMyDiv={false}
         />
       </div>
-      <h6>5秒後に次のラウンドを開始</h6>
+      <h6>{rem === null ? '' : `${rem}秒後に次のラウンドを開始`}</h6>
     </>
   );
 }

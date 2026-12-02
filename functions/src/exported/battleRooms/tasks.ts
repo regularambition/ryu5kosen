@@ -5,6 +5,7 @@ import {
   BattlePhases,
   BattleRoomsPublic,
   GameWinner,
+  TARGET_SCORE,
   TurnWinner,
   calculateSubmissionDeadline,
   databaseColumns,
@@ -227,6 +228,90 @@ export const finalizeSubmittedTurn = onValueWritten(
             },
           },
         };
+      },
+    );
+  },
+);
+
+const showdownTerminationQueue = generateTaskName('terminateShowdown');
+
+export const scheduleShowdownTermination = onValueWritten(
+  {
+    ref: databasePaths.battleRooms.rootOfPublic('{matchId}'),
+    region,
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.val() as BattleRoomsPublic | null;
+    const after = event.data.after.val() as BattleRoomsPublic | null;
+
+    if (after?.currentPhase !== BattlePhases.SHOWDOWN.name) {
+      return;
+    }
+
+    if (before?.currentPhase !== BattlePhases.SELECTING.name) {
+      return;
+    }
+
+    const queue = getFunctions().taskQueue<PhaseShiftTask>(
+      showdownTerminationQueue,
+    );
+    await queue.enqueue(
+      { matchId: event.params.matchId, nextPhaseAt: after.nextPhaseAt },
+      { scheduleTime: new Date(after.nextPhaseAt) },
+    );
+  },
+);
+
+export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
+  {
+    region,
+    retryConfig: { maxAttempts: 5, minBackoffSeconds: 1 },
+  },
+  async ({ data: { matchId, nextPhaseAt } }) => {
+    if (Date.now() < nextPhaseAt) {
+      throw new Error('フェーズの切り替え時刻に達していません。');
+    }
+
+    const publicRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfPublic(matchId),
+    );
+
+    await publicRef.transaction(
+      (room: BattleRoomsPublic | null): BattleRoomsPublic | null => {
+        if (
+          room?.currentPhase !== BattlePhases.SHOWDOWN.name ||
+          room.nextPhaseAt !== nextPhaseAt
+        ) {
+          return room;
+        }
+
+        const latestFixedTurn = room.latestFixedTurn;
+        if (
+          Math.max(latestFixedTurn.hostScore, latestFixedTurn.guestScore) <
+          TARGET_SCORE
+        ) {
+          const deadline = calculateSubmissionDeadline(Date.now());
+          return {
+            ...room,
+            currentPhase: BattlePhases.SELECTING.name,
+            submissionDeadline: deadline,
+            nextPhaseAt: deadline,
+          };
+        } else {
+          return {
+            ...room,
+            currentPhase: BattlePhases.FINISHED.name,
+            submissionDeadline: -1,
+            gameWinner:
+              latestFixedTurn.hostScore > latestFixedTurn.guestScore
+                ? GameWinner.HOST
+                : latestFixedTurn.hostScore < latestFixedTurn.guestScore
+                  ? GameWinner.GUEST
+                  : GameWinner.DRAW,
+            nextPhaseAt: Date.now() + BattlePhases.FINISHED.durationMilliSec,
+          };
+        }
       },
     );
   },

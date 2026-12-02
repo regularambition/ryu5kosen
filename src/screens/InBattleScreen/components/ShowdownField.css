@@ -1,3 +1,5 @@
+@import url('../../../components/layouts/InBattleScreenLayout.css');
+
 .all-choice-area {
   height: auto;
   width: 100%;
@@ -34,9 +36,9 @@
 }
 
 .my-choice__image {
-  border-image: radial-gradient(#82c20e, #9af373 0%, #fb6e5a) 30;
+  border-image: var(--my-background-image) 30;
 }
 
 .opponent-choice__image {
-  border-image: radial-gradient(#82c20e, #040e24 0%, #2f268a) 30;
+  border-image: var(--opponent-background-image) 30;
 }

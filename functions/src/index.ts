@@ -46,4 +46,6 @@ export {
   shiftPhase,
   submitSelectedAction,
   finalizeSubmittedTurn,
+  scheduleShowdownTermination,
+  terminateShowdown,
 } from './exported';

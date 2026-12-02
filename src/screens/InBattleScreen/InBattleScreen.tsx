@@ -5,7 +5,7 @@ import LeftSidebar from './components/LeftSidebar';
 import ManaDisplayUi from './components/ManaDisplayUi';
 import RightSidebar from './components/RightSidebar';
 import ScoreDisplayUi from './components/ScoreDisplayUi';
-// import AfterGameField from './components/AfterGameField';
+import AfterGameField from './components/AfterGameField';
 import ShowdownField from './components/ShowdownField';
 import SelectingField from './components/SelectingField';
 import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
@@ -33,12 +33,50 @@ function isManaScoreUiNeeded(room: BattleRoomsPublic | null) {
   );
 }
 
-function InBattleScreen() {
-  const { matchId, isHost } = useCurrentMatch();
-  const [room, setRoom] = useState<BattleRoomsPublic | null>(null);
+/**
+ * 各ターンの selecting フェーズ開始時点では必ず
+ * charge が選択されている状態にするため
+ * SelectingField を間接的に取得
+ */
+type TurnSelectionProps = {
+  turnNo: number;
+  myMana: number | undefined;
+  submitForciblyAt: number;
+};
+
+function TurnSelection({
+  turnNo,
+  myMana,
+  submitForciblyAt,
+}: TurnSelectionProps) {
   const [selectedAction, setSelectedAction] = useState<
     Exclude<BattleActions, typeof BattleActions.NOT_YET>
   >(BattleActions.CHARGE);
+
+  const selectActionIfValid = (
+    action: Exclude<BattleActions, typeof BattleActions.NOT_YET>,
+  ) => {
+    if (BattleActionChoiceValidator.isValid(action, myMana)) {
+      setSelectedAction(action);
+    }
+  };
+
+  return (
+    <SelectingField
+      turnNo={turnNo}
+      submitForciblyAt={submitForciblyAt}
+      selectedAction={selectedAction}
+      onCharge={() => selectActionIfValid(BattleActions.CHARGE)}
+      onDefense={() => selectActionIfValid(BattleActions.DEFENSE)}
+      onAttack={() => selectActionIfValid(BattleActions.ATTACK)}
+      onBeam={() => selectActionIfValid(BattleActions.BEAM)}
+    />
+  );
+}
+
+function InBattleScreen() {
+  const { matchId, isHost } = useCurrentMatch();
+  const [room, setRoom] = useState<BattleRoomsPublic | null>(null);
 
   const latestFixedTurn = room?.latestFixedTurn;
   const hostMana = latestFixedTurn?.hostMana;
@@ -73,14 +111,6 @@ function InBattleScreen() {
     console.log(JSON.stringify(room, null, 2));
   }, [room]);
 
-  const selectActionIfValid = (
-    act: Exclude<BattleActions, typeof BattleActions.NOT_YET>,
-  ) => {
-    if (BattleActionChoiceValidator.isValid(act, myMana)) {
-      setSelectedAction(act);
-    }
-  };
-
   const getDisplayedField = () => {
     if (room === null) {
       return <></>;
@@ -95,21 +125,16 @@ function InBattleScreen() {
         />
       );
     } else if (room.currentPhase === BattlePhases.SELECTING.name) {
+      const turnNo = room.latestFixedTurn.turnNo + 1;
+
       return (
-        <SelectingField
-          selectedAction={selectedAction}
+        <TurnSelection
+          key={turnNo}
+          turnNo={turnNo}
+          myMana={myMana}
           submitForciblyAt={
             room.submissionDeadline - SUBMISSION_DEADLINE_BUFFER_MS
           }
-          turnNo={
-            typeof latestFixedTurn?.turnNo === 'number'
-              ? latestFixedTurn.turnNo + 1
-              : undefined
-          }
-          onCharge={() => selectActionIfValid(BattleActions.CHARGE)}
-          onDefense={() => selectActionIfValid(BattleActions.DEFENSE)}
-          onAttack={() => selectActionIfValid(BattleActions.ATTACK)}
-          onBeam={() => selectActionIfValid(BattleActions.BEAM)}
         />
       );
     } else if (room.currentPhase === BattlePhases.SHOWDOWN.name) {
@@ -126,6 +151,16 @@ function InBattleScreen() {
               : room.latestFixedTurn.hostAction
           }
           turnWinner={room.latestFixedTurn.turnWinner}
+          nextPhaseAt={room.nextPhaseAt}
+        />
+      );
+    } else if (room.currentPhase === BattlePhases.FINISHED.name) {
+      return (
+        <AfterGameField
+          gameWinner={room.gameWinner}
+          myName={isHost ? room.host.userName : room.guest.userName}
+          opponentName={isHost ? room.guest.userName : room.host.userName}
+          nextPhaseAt={room.nextPhaseAt}
         />
       );
     } else {
