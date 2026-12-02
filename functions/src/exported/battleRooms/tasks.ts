@@ -302,16 +302,92 @@ export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
           return {
             ...room,
             currentPhase: BattlePhases.FINISHED.name,
-            submissionDeadline: -1,
+            submissionDeadline: calculateSubmissionDeadline(Date.now()),
             gameWinner:
               latestFixedTurn.hostScore > latestFixedTurn.guestScore
                 ? GameWinner.HOST
                 : latestFixedTurn.hostScore < latestFixedTurn.guestScore
                   ? GameWinner.GUEST
                   : GameWinner.DRAW,
-            nextPhaseAt: Date.now() + BattlePhases.FINISHED.durationMilliSec,
           };
         }
+      },
+    );
+  },
+);
+
+const rematchReceptionTerminationQueue = generateTaskName(
+  'terminateRematchReception',
+);
+
+export const scheduleRematchReceptionTermination = onValueWritten(
+  {
+    ref: databasePaths.battleRooms.rootOfPublic('{matchId}'),
+    region,
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.val() as BattleRoomsPublic | null;
+    const after = event.data.after.val() as BattleRoomsPublic | null;
+
+    if (after?.currentPhase !== BattlePhases.FINISHED.name) {
+      return;
+    }
+
+    if (before?.currentPhase !== BattlePhases.SHOWDOWN.name) {
+      return;
+    }
+
+    if (after.submissionDeadline === -1) {
+      return;
+    }
+
+    const queue = getFunctions().taskQueue<PhaseShiftTask>(
+      rematchReceptionTerminationQueue,
+    );
+    await queue.enqueue(
+      { matchId: event.params.matchId, nextPhaseAt: after.submissionDeadline },
+      { scheduleTime: new Date(after.submissionDeadline) },
+    );
+  },
+);
+
+export const terminateRematchReception = onTaskDispatched<PhaseShiftTask>(
+  {
+    region,
+    retryConfig: { maxAttempts: 5, minBackoffSeconds: 1 },
+  },
+  async ({ data: { matchId, nextPhaseAt } }) => {
+    const submissionDeadline = nextPhaseAt;
+    if (Date.now() < submissionDeadline) {
+      throw new Error('再戦希望受付終了時刻に達していません。');
+    }
+
+    const publicRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfPublic(matchId),
+    );
+
+    await publicRef.transaction(
+      (room: BattleRoomsPublic | null): BattleRoomsPublic | null => {
+        if (
+          room?.currentPhase !== BattlePhases.FINISHED.name ||
+          room.submissionDeadline !== submissionDeadline
+        ) {
+          return room;
+        }
+
+        // 既に両者が再戦希望済みならば再戦希望受付の打ち切り操作をしない
+        const bothHopeRematch =
+          room.hopeRematch?.host === true && room.hopeRematch?.guest === true;
+        if (bothHopeRematch) {
+          return room;
+        }
+
+        return {
+          ...room,
+          currentPhase: BattlePhases.DISPERSED.name,
+          submissionDeadline: -1,
+        };
       },
     );
   },

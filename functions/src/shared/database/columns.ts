@@ -35,5 +35,6 @@ export const databaseColumns = {
     turnWinner: 'turnWinner',
     submissionDeadline: 'submissionDeadline',
     gameWinner: 'gameWinner',
+    hopeRematch: 'hopeRematch',
   } as const,
 };

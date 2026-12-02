@@ -6,23 +6,29 @@ import { useTime } from '../../../contexts/TimeContext';
 import './AfterGameField.css';
 import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 import { GameWinner } from '../../../../functions/src/shared';
+import FailureDialog from '../../../components/ui/dialogs/FailureDialog/FailureDialog';
+import { ScreenId } from '../../../types/ScreenId';
+import { useScreenNavigation } from '../../../contexts/ScreenNavigationContext';
 
 export type AfterGameFieldProps = {
-  nextPhaseAt: number;
+  submissionDeadline: number;
   gameWinner: Exclude<GameWinner, typeof GameWinner.NOT_YET>;
   myName: string;
   opponentName: string;
+  alreadyDispersed: boolean;
 };
 
 export function AfterGameField({
-  nextPhaseAt,
+  submissionDeadline,
   gameWinner,
   myName,
   opponentName,
+  alreadyDispersed,
 }: AfterGameFieldProps) {
   const { isHost } = useCurrentMatch();
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
+  const { goBackTo } = useScreenNavigation();
 
   useEffect(() => {
     const timerId = startCountDownUi(() => {
@@ -34,7 +40,10 @@ export function AfterGameField({
     };
   }, [currentTime]);
 
-  const rem = now === null ? null : toDisplayedSecond(nextPhaseAt - now);
+  const rem =
+    now === null || alreadyDispersed
+      ? null
+      : toDisplayedSecond(submissionDeadline - now);
 
   // 名前には使えない文字を内部的に付与することで必ず一意に識別が可能となる
   const my_name = `${myName}ゐ`;
@@ -74,6 +83,13 @@ export function AfterGameField({
           No
         </PlainButton>
       </PlainButtonPair>
+
+      <FailureDialog
+        open={alreadyDispersed}
+        onConfirm={() => goBackTo(ScreenId.TOP_MENU)}
+      >
+        再戦が成立しませんでした。OKを押すとトップメニューへ戻ります。
+      </FailureDialog>
     </>
   );
 }

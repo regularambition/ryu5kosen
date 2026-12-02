@@ -154,13 +154,17 @@ function InBattleScreen() {
           nextPhaseAt={room.nextPhaseAt}
         />
       );
-    } else if (room.currentPhase === BattlePhases.FINISHED.name) {
+    } else if (
+      room.currentPhase === BattlePhases.FINISHED.name ||
+      room.currentPhase === BattlePhases.DISPERSED.name
+    ) {
       return (
         <AfterGameField
           gameWinner={room.gameWinner}
           myName={isHost ? room.host.userName : room.guest.userName}
           opponentName={isHost ? room.guest.userName : room.host.userName}
-          nextPhaseAt={room.nextPhaseAt}
+          submissionDeadline={room.submissionDeadline}
+          alreadyDispersed={room.currentPhase === BattlePhases.DISPERSED.name}
         />
       );
     } else {

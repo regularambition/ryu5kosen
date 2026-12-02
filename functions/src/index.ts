@@ -48,4 +48,6 @@ export {
   finalizeSubmittedTurn,
   scheduleShowdownTermination,
   terminateShowdown,
+  scheduleRematchReceptionTermination,
+  terminateRematchReception,
 } from './exported';

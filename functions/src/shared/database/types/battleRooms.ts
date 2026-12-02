@@ -1,8 +1,9 @@
+import { SUBMISSION_DEADLINE_BUFFER_MS } from '../../config';
 import { databaseColumns } from '../columns';
 
 export const BattlePhases = {
   INTRO: { name: 'intro', durationMilliSec: 8000 },
-  SELECTING: { name: 'selecting', durationMilliSec: 20_000 },
+  SELECTING: { name: 'selecting', durationMilliSec: 10_000 },
   SHOWDOWN: { name: 'showdown', durationMilliSec: 5000 },
   FINISHED: { name: 'finished', durationMilliSec: 20_000 },
   DISPERSED: { name: 'dispersed', durationMilliSec: 1 },
@@ -64,21 +65,22 @@ type FixedTurn = Turn<FixedAction> & {
 declare const submissionDeadline: unique symbol;
 type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
 
-export const SUBMISSION_DEADLINE_BUFFER_MS = 10_000;
-
 export function calculateSubmissionDeadline(
-  selectingStartedAt: number,
+  phaseStartedAt: number,
+  phase:
+    | typeof BattlePhases.SELECTING
+    | typeof BattlePhases.FINISHED = BattlePhases.SELECTING,
 ): SubmissionDeadline {
   const deadline =
-    selectingStartedAt +
-    BattlePhases.SELECTING.durationMilliSec +
-    SUBMISSION_DEADLINE_BUFFER_MS;
+    phaseStartedAt + phase.durationMilliSec + SUBMISSION_DEADLINE_BUFFER_MS;
   if (
-    !Number.isSafeInteger(selectingStartedAt) ||
-    selectingStartedAt < 0 ||
+    !Number.isSafeInteger(phaseStartedAt) ||
+    phaseStartedAt < 0 ||
     !Number.isSafeInteger(deadline)
   ) {
-    throw new RangeError('選択開始時刻は有効なミリ秒単位の時刻にしてください');
+    throw new RangeError(
+      'フェーズの開始時刻は有効なミリ秒単位の時刻にしてください',
+    );
   }
   return deadline as SubmissionDeadline;
 }
@@ -96,8 +98,12 @@ type PhaseState =
       [col.gameWinner]: typeof GameWinner.NOT_YET;
     }
   | {
-      [col.currentPhase]:
-        typeof BattlePhases.FINISHED.name | typeof BattlePhases.DISPERSED.name;
+      [col.currentPhase]: typeof BattlePhases.FINISHED.name;
+      [col.submissionDeadline]: SubmissionDeadline | -1;
+      [col.gameWinner]: Exclude<GameWinner, typeof GameWinner.NOT_YET>;
+    }
+  | {
+      [col.currentPhase]: typeof BattlePhases.DISPERSED.name;
       [col.submissionDeadline]: -1;
       [col.gameWinner]: Exclude<GameWinner, typeof GameWinner.NOT_YET>;
     };
@@ -105,6 +111,7 @@ type PhaseState =
 export type BattleRoomsPublic = Readonly<PhaseState> & {
   [col.host]: BattlePlayer;
   [col.guest]: BattlePlayer;
+  [col.hopeRematch]?: Record<typeof col.host | typeof col.guest, boolean>;
   [col.nextPhaseAt]: number;
   [col.latestFixedTurn]: FixedTurn;
 };
