@@ -50,4 +50,5 @@ export {
   terminateShowdown,
   scheduleRematchReceptionTermination,
   terminateRematchReception,
+  clearWaitingEntryWhenDispersed,
 } from './exported';

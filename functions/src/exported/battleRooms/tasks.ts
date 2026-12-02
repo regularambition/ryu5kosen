@@ -5,6 +5,7 @@ import {
   BattlePhases,
   BattleRoomsPublic,
   GameWinner,
+  RandomMatchWaitingEntryStatus,
   TARGET_SCORE,
   TurnWinner,
   calculateSubmissionDeadline,
@@ -13,6 +14,7 @@ import {
   region,
   type BattlePlayer,
   type BattleRooms,
+  type RandomMatchWaitingEntry,
 } from '../../shared';
 import { onTaskDispatched } from 'firebase-functions/tasks';
 import { getFunctions } from 'firebase-admin/functions';
@@ -117,7 +119,10 @@ export const shiftPhase = onTaskDispatched<PhaseShiftTask>(
           return room;
         }
 
-        const deadline = calculateSubmissionDeadline(Date.now());
+        const deadline = calculateSubmissionDeadline(
+          Date.now(),
+          BattlePhases.SELECTING,
+        );
         return {
           ...room,
           currentPhase: BattlePhases.SELECTING.name,
@@ -291,7 +296,10 @@ export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
           Math.max(latestFixedTurn.hostScore, latestFixedTurn.guestScore) <
           TARGET_SCORE
         ) {
-          const deadline = calculateSubmissionDeadline(Date.now());
+          const deadline = calculateSubmissionDeadline(
+            Date.now(),
+            BattlePhases.SELECTING,
+          );
           return {
             ...room,
             currentPhase: BattlePhases.SELECTING.name,
@@ -302,7 +310,10 @@ export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
           return {
             ...room,
             currentPhase: BattlePhases.FINISHED.name,
-            submissionDeadline: calculateSubmissionDeadline(Date.now()),
+            submissionDeadline: calculateSubmissionDeadline(
+              Date.now(),
+              BattlePhases.FINISHED,
+            ),
             gameWinner:
               latestFixedTurn.hostScore > latestFixedTurn.guestScore
                 ? GameWinner.HOST
@@ -389,6 +400,44 @@ export const terminateRematchReception = onTaskDispatched<PhaseShiftTask>(
           submissionDeadline: -1,
         };
       },
+    );
+  },
+);
+
+export const clearWaitingEntryWhenDispersed = onValueWritten(
+  {
+    ref: databasePaths.battleRooms.rootOfPublic('{matchId}'),
+    region,
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.val() as BattleRoomsPublic | null;
+    const after = event.data.after.val() as BattleRoomsPublic | null;
+
+    if (after?.currentPhase !== BattlePhases.DISPERSED.name) {
+      return;
+    }
+
+    if (before?.currentPhase !== BattlePhases.FINISHED.name) {
+      return;
+    }
+
+    const { matchId } = event.params;
+    await Promise.all(
+      [after.host.uid, after.guest.uid].map((uid) => {
+        const entryRef = getDatabase().ref(
+          databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid),
+        );
+        return entryRef.transaction((entry: RandomMatchWaitingEntry | null) => {
+          if (
+            entry?.status === RandomMatchWaitingEntryStatus.MATCHED &&
+            entry.matchId === matchId
+          ) {
+            return null;
+          }
+          return entry;
+        });
+      }),
     );
   },
 );

@@ -5,7 +5,7 @@ export const BattlePhases = {
   INTRO: { name: 'intro', durationMilliSec: 8000 },
   SELECTING: { name: 'selecting', durationMilliSec: 10_000 },
   SHOWDOWN: { name: 'showdown', durationMilliSec: 5000 },
-  FINISHED: { name: 'finished', durationMilliSec: 20_000 },
+  FINISHED: { name: 'finished', durationMilliSec: 15_000 },
   DISPERSED: { name: 'dispersed', durationMilliSec: 1 },
 } as const;
 
@@ -67,12 +67,11 @@ type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
 
 export function calculateSubmissionDeadline(
   phaseStartedAt: number,
-  phase:
-    | typeof BattlePhases.SELECTING
-    | typeof BattlePhases.FINISHED = BattlePhases.SELECTING,
+  phase: typeof BattlePhases.SELECTING | typeof BattlePhases.FINISHED,
 ): SubmissionDeadline {
-  const deadline =
-    phaseStartedAt + phase.durationMilliSec + SUBMISSION_DEADLINE_BUFFER_MS;
+  const buffer =
+    phase === BattlePhases.SELECTING ? SUBMISSION_DEADLINE_BUFFER_MS : 0;
+  const deadline = phaseStartedAt + phase.durationMilliSec + buffer;
   if (
     !Number.isSafeInteger(phaseStartedAt) ||
     phaseStartedAt < 0 ||
