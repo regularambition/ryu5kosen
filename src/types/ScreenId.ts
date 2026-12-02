@@ -6,6 +6,7 @@ export const ScreenId = {
   HOW_TO_PLAY: 'HowToPlay',
   MATCH_TYPE_SELECT: 'MatchTypeSelect',
   RANDOM_OPPONENT_SEARCHING: 'RandomOpponentSearching',
+  IN_BATTLE: 'InBattle',
 } as const;
 
 export type ScreenId = (typeof ScreenId)[keyof typeof ScreenId];
@@ -25,6 +26,8 @@ export function getScreenTitle(screenId: ScreenId) {
     return '試合形式選択';
   } else if (screenId === ScreenId.RANDOM_OPPONENT_SEARCHING) {
     return 'マッチング中';
+  } else if (screenId === ScreenId.IN_BATTLE) {
+    return '対戦中';
   } else {
     return 'impossible';
   }

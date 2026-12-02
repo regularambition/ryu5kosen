@@ -42,4 +42,13 @@ export {
   expireRandomMatchWaitingEntry,
   matchWaitingPlayers,
   cancelWaitingEntry,
+  schedulePhaseShift,
+  shiftPhase,
+  submitSelectedAction,
+  finalizeSubmittedTurn,
+  scheduleShowdownTermination,
+  terminateShowdown,
+  scheduleRematchReceptionTermination,
+  terminateRematchReception,
+  clearWaitingEntryWhenDispersed,
 } from './exported';

@@ -44,6 +44,16 @@ function ScreenNavigationProvider({ children }: ScreenNavigationProviderProps) {
     });
   }, []);
 
+  const goBackTo = useCallback((screenId: ScreenId) => {
+    setScreenHistory((history) => {
+      const index = history.lastIndexOf(screenId);
+      if (index === -1 || index === history.length - 1) {
+        return history;
+      }
+      return history.slice(0, index + 1);
+    });
+  }, []);
+
   const replace = useCallback((screenId: ScreenId) => {
     setScreenHistory((previousHistory) => [
       ...previousHistory.slice(0, -1),
@@ -57,9 +67,10 @@ function ScreenNavigationProvider({ children }: ScreenNavigationProviderProps) {
       canGoBack: screenHistory.length > 1,
       navigate,
       goBack,
+      goBackTo,
       replace,
     }),
-    [currentScreen, screenHistory.length, navigate, goBack, replace],
+    [currentScreen, screenHistory.length, navigate, goBack, replace, goBackTo],
   );
 
   return (

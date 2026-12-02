@@ -7,6 +7,7 @@ export type ScreenNavigationContextValue = {
   navigate: (screenId: ScreenId) => void;
   goBack: () => void;
   replace: (screenId: ScreenId) => void;
+  goBackTo: (screenId: ScreenId) => void;
 };
 
 export const ScreenNavigationContext = createContext<

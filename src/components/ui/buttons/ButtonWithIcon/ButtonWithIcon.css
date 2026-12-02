@@ -66,3 +66,13 @@
   /* 50%の不透明度を指定 */
   opacity: 0.5;
 }
+
+[role='selected-action-in-battle'] {
+  border: 6px solid;
+  border-color: yellow;
+}
+
+[role='selected-action-in-battle'],
+[role='not-selected-action-in-battle'] {
+  width: 13.75vw;
+}

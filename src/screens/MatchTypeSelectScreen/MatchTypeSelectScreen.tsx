@@ -16,7 +16,7 @@ function MatchTypeSelectScreen() {
           ランダムマッチ
         </PlainButton>
 
-        <PlainButton onClick={() => alert('今後実装予定')}>
+        <PlainButton onClick={() => navigate(ScreenId.IN_BATTLE)}>
           プライベートマッチ
         </PlainButton>
       </PlainButtonPair>

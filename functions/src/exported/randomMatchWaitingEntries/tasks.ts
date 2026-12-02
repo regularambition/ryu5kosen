@@ -11,6 +11,8 @@ import {
 import type { RandomMatchWaitingEntry } from '../../shared';
 import { logger } from 'firebase-functions';
 import { randomUUID } from 'node:crypto';
+import { createInitialBattleRoom } from '../battleRooms/tasks';
+import { generateTaskName } from '../../hidden';
 
 type TimeoutTask = {
   uid: string;
@@ -19,7 +21,7 @@ type TimeoutTask = {
 };
 
 const table = databaseColumns.randomMatchWaitingEntries.nameOfTable;
-const taskName = `locations/${region}/functions/expireRandomMatchWaitingEntry`;
+const taskName = generateTaskName('expireRandomMatchWaitingEntry');
 
 export const scheduleMatchMakingTimeout = onValueWritten(
   { ref: `/${table}/{uid}`, region, retry: true },
@@ -86,7 +88,7 @@ export const expireRandomMatchWaitingEntry = onTaskDispatched<TimeoutTask>(
         return current;
       }
 
-      return { ...current, status: Status.TIMED_OUT };
+      return { ...current, status: Status.TIMED_OUT, isHost: false };
     });
 
     logger.info(
@@ -97,30 +99,82 @@ export const expireRandomMatchWaitingEntry = onTaskDispatched<TimeoutTask>(
 
 type WaitingQueue = Record<string, RandomMatchWaitingEntry>;
 
-function tryMatch(
-  queue: WaitingQueue,
-  uid: string,
-  now: number,
-  matchId: string,
-): void {
-  const mine = queue[uid];
+type MatchDatabase = {
+  randomMatchWaitingEntries?: WaitingQueue;
+  battleRooms?: Record<string, unknown>;
+  users?: Record<string, { userName?: string }>;
+};
 
-  const opponent = Object.entries(queue).find(
-    ([otherUid, entry]) =>
-      otherUid !== uid &&
-      entry.status === Status.WAITING &&
-      entry.expiresAt > now,
-  );
+async function createMatchIfPossible(uid: string, searchId: string) {
+  await getDatabase()
+    .ref()
+    .transaction((root: MatchDatabase | null) => {
+      // 初回はローカルキャッシュが空で null が渡る場合がある。
+      const queue = root?.randomMatchWaitingEntries;
+      if (!root || !queue) {
+        return root;
+      }
 
-  if (!opponent) {
-    return;
-  }
+      const now = Date.now();
+      const mine = queue[uid];
+      if (
+        !mine ||
+        mine.searchId !== searchId ||
+        mine.status !== Status.WAITING ||
+        mine.expiresAt <= now
+      ) {
+        return root;
+      }
 
-  const [otherUid, other] = opponent;
-  queue[uid] = { ...mine, status: Status.MATCHED, matchId };
-  queue[otherUid] = { ...other, status: Status.MATCHED, matchId };
+      const entries = Object.entries(queue);
+      const opponent = entries.find(
+        ([otherUid, entry]) =>
+          otherUid !== uid &&
+          entry.status === Status.WAITING &&
+          entry.expiresAt > now,
+      );
+      if (!opponent) {
+        return root;
+      }
 
-  logger.info(`${uid}のマッチング成功（${matchId}）`);
+      const [otherUid, other] = opponent;
+      const rooms = root.battleRooms ?? {};
+
+      // 旧実装が発行した「待機エントリにだけ残っている matchId」も使用済みとする。
+      const queuedMatchIds = new Set<string>();
+      for (const [, entry] of entries) {
+        if (entry.status === Status.MATCHED) {
+          queuedMatchIds.add(entry.matchId);
+        }
+      }
+
+      let matchId = randomUUID();
+      while (matchId in rooms || queuedMatchIds.has(matchId)) {
+        matchId = randomUUID();
+      }
+
+      // 待機中の相手を host、イベントの起点となった本人を guest にする。
+      const col = databaseColumns.battleRooms;
+      const player = (playerUid: string) => ({
+        [col.uid]: playerUid,
+        [col.userName]: root.users?.[playerUid]?.userName ?? 'Player',
+      });
+      rooms[matchId] = createInitialBattleRoom(
+        player(otherUid),
+        player(uid),
+        now,
+      );
+
+      root.battleRooms = rooms;
+      queue[otherUid] = {
+        ...other,
+        status: Status.MATCHED,
+        matchId,
+        isHost: true,
+      };
+      queue[uid] = { ...mine, status: Status.MATCHED, matchId, isHost: false };
+      return root;
+    });
 }
 
 export const matchWaitingPlayers = onValueWritten(
@@ -142,34 +196,8 @@ export const matchWaitingPlayers = onValueWritten(
       return;
     }
 
-    const uid = event.params.uid;
-    const searchId = after.searchId;
-    const matchId = randomUUID();
-    const queueRef = getDatabase().ref(table);
+    await createMatchIfPossible(event.params.uid, after.searchId);
 
-    await queueRef.transaction((queue: WaitingQueue | null) => {
-      if (queue === null) {
-        return null;
-      }
-
-      const mine = queue[uid];
-      const now = Date.now();
-
-      // イベント配送中に、本人が再検索・退出・マッチ済みになる場合がある。
-      if (
-        !mine ||
-        mine.searchId !== searchId ||
-        mine.status !== Status.WAITING ||
-        mine.expiresAt <= now
-      ) {
-        return queue;
-      }
-
-      // 相手がいれば2人分を更新し、いなければキューをそのまま返す。
-      tryMatch(queue, uid, now, matchId);
-      return queue;
-    });
-
-    logger.info(`${uid}のmatchWaitingPlayers処理終了`);
+    logger.info(`${event.params.uid}のmatchWaitingPlayers処理終了`);
   },
 );

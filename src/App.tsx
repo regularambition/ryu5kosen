@@ -11,6 +11,8 @@ import HowToPlayScreen from './screens/HowToPlayScreen/HowToPlayScreen';
 import MatchTypeSelectScreen from './screens/MatchTypeSelectScreen/MatchTypeSelectScreen';
 import RandomOpponentSearchingScreen from './screens/RandomOpponentSearchingScreen/RandomOpponentSearchingScreen';
 import { useReloadPrevention } from './hooks/useReloadPrevention';
+import InBattleScreen from './screens/InBattleScreen/InBattleScreen';
+import CurrentMatchProvider from './contexts/CurrentMatchProvider';
 
 const GAME_LOCK_NAME = 'ryu5kosen:game-session';
 
@@ -41,7 +43,15 @@ function App() {
     if (currentScreen === ScreenId.MATCH_TYPE_SELECT) {
       return <MatchTypeSelectScreen />;
     }
-    return <RandomOpponentSearchingScreen />;
+    return (
+      <CurrentMatchProvider>
+        {currentScreen === ScreenId.RANDOM_OPPONENT_SEARCHING ? (
+          <RandomOpponentSearchingScreen />
+        ) : (
+          <InBattleScreen />
+        )}
+      </CurrentMatchProvider>
+    );
   };
 
   const { loadUserName } = useUser();

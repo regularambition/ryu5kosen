@@ -1,0 +1,44 @@
+@import url('../../../components/layouts/InBattleScreenLayout.css');
+
+.all-choice-area {
+  height: auto;
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+
+.choice-info-div {
+  width: 15%;
+}
+.choice-info-div > h6 {
+  /* 上右下左の順 */
+  margin: 0 0 8px 0;
+}
+
+.choice-info-div__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  /* 自身の縦横比を維持しつつ親要素の枠内に全体が収まるように自動で縮小・拡大 */
+  object-fit: contain;
+
+  /* img要素のクリックは親要素であるbuttonに対して伝搬するのが通常の挙動だが 
+  */
+  /* 自身に対するクリック・タップ・ホバー(マウスオーバー)などによる影響をなくしてbuttonに直接影響させる */
+  pointer-events: none;
+  /* ドラッグされた時にimg要素が選択されないようにする */
+  user-select: none;
+
+  /* background: none; */
+  border: 4px solid;
+}
+
+.my-choice__image {
+  border-image: var(--my-background-image) 30;
+}
+
+.opponent-choice__image {
+  border-image: var(--opponent-background-image) 30;
+}
