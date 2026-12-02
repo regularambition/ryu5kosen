@@ -11,6 +11,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
 import { submitSelectedAction } from '../../../api/functions';
+import { ApiProcessingStatus } from '../../../types/ApiProcessingStatus';
 
 export type SelectingFieldProps = {
   selectedAction: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
@@ -34,8 +35,8 @@ export function SelectingField({
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
   const { matchId, isHost } = useCurrentMatch();
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'sending' | 'sent'>(
-    'idle',
+  const [submitStatus, setSubmitStatus] = useState<ApiProcessingStatus>(
+    ApiProcessingStatus.IDLE,
   );
   const submitLocked = useRef(false);
 
@@ -45,7 +46,7 @@ export function SelectingField({
     }
 
     submitLocked.current = true;
-    setSubmitStatus('sending');
+    setSubmitStatus(ApiProcessingStatus.PROCESSING);
 
     try {
       const { data } = await submitSelectedAction({
@@ -56,7 +57,7 @@ export function SelectingField({
       });
 
       if (data.isSuccess) {
-        setSubmitStatus('sent');
+        setSubmitStatus(ApiProcessingStatus.COMPLETED);
         return; // このターンは提出済みなのでロックを維持する
       }
 
@@ -67,7 +68,7 @@ export function SelectingField({
 
     // サーバーからの拒否または通信失敗。手動で再試行できるようにする。
     submitLocked.current = false;
-    setSubmitStatus('idle');
+    setSubmitStatus(ApiProcessingStatus.IDLE);
   }
 
   const onSubmissionDeadline = useEffectEvent(() => {
@@ -120,7 +121,7 @@ export function SelectingField({
         event.ctrlKey ||
         event.altKey ||
         event.metaKey ||
-        submitStatus !== 'idle'
+        submitStatus !== ApiProcessingStatus.IDLE
       ) {
         return;
       }
@@ -146,7 +147,7 @@ export function SelectingField({
   const rem = now === null ? null : toDisplayedSecond(submitForciblyAt - now);
 
   const handleOnClick = (process: () => void) => {
-    if (submitStatus !== 'idle') {
+    if (submitStatus !== ApiProcessingStatus.IDLE) {
       return;
     }
     process();
@@ -173,8 +174,11 @@ export function SelectingField({
         />
       </div>
       <h6>{rem === null ? '' : `強制決定まで残り${rem}秒`}</h6>
-      <PlainButton onClick={handleSubmit} disabled={submitStatus !== 'idle'}>
-        {submitStatus === 'sent' ? '提出済み' : '決定'}
+      <PlainButton
+        onClick={handleSubmit}
+        disabled={submitStatus !== ApiProcessingStatus.IDLE}
+      >
+        {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : '決定'}
       </PlainButton>
     </>
   );
