@@ -10,6 +10,7 @@ type ConfirmationDialogProps = {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  disabledButtons?: boolean;
 };
 
 function ConfirmationDialog({
@@ -19,6 +20,7 @@ function ConfirmationDialog({
   cancelLabel = 'No',
   onConfirm,
   onCancel,
+  disabledButtons = false,
 }: ConfirmationDialogProps) {
   // 初期状態はnullで、この関数が呼び出された直後に実際のDOM要素が入る
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -61,8 +63,10 @@ function ConfirmationDialog({
       </p>
 
       <PlainButtonPair>
-        <PlainButton onClick={onConfirm}>{confirmLabel}</PlainButton>
-        <PlainButton autoFocus onClick={onCancel}>
+        <PlainButton onClick={onConfirm} disabled={disabledButtons}>
+          {confirmLabel}
+        </PlainButton>
+        <PlainButton autoFocus onClick={onCancel} disabled={disabledButtons}>
           {cancelLabel}
         </PlainButton>
       </PlainButtonPair>

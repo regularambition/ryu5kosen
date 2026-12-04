@@ -54,6 +54,7 @@ export function createInitialBattleRoom(
       },
       [col.submissionDeadline]: -1,
       [col.gameWinner]: GameWinner.NOT_YET,
+      [col.isResignSelected]: false,
     },
   };
 }
@@ -345,7 +346,10 @@ export const scheduleRematchReceptionTermination = onValueWritten(
       return;
     }
 
-    if (before?.currentPhase !== BattlePhases.SHOWDOWN.name) {
+    if (
+      before?.currentPhase !== BattlePhases.SHOWDOWN.name &&
+      before?.currentPhase !== BattlePhases.SELECTING.name
+    ) {
       return;
     }
 

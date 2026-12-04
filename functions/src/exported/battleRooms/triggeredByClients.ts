@@ -8,11 +8,16 @@ import {
   BattlePhases,
   BattleActions,
   databaseColumns,
+  GameWinner,
+  calculateSubmissionDeadline,
 } from '../../shared';
 import type {
   BattleRooms,
+  BattleRoomsPublic,
   DeclareRematchWillRequest,
   DeclareRematchWillResponse,
+  ResignRequest,
+  ResignResponse,
   SubmitSelectedActionRequest,
   SubmitSelectedActionResponse,
 } from '../../shared';
@@ -27,9 +32,9 @@ function rootOfRoomRef(matchId: string) {
 //   return getDatabase().ref(databasePaths.battleRooms.rootOfPrivate(matchId));
 // }
 
-// function rootOfPublicRef(matchId: string) {
-//   return getDatabase().ref(databasePaths.battleRooms.rootOfPublic(matchId));
-// }
+function rootOfPublicRef(matchId: string) {
+  return getDatabase().ref(databasePaths.battleRooms.rootOfPublic(matchId));
+}
 
 export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
   { region },
@@ -295,6 +300,120 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
       return { isSuccess: true, detail: '解散となりました' };
     }
 
+    return { isSuccess: true, detail: '' };
+  },
+);
+
+export const resign = onCall<ResignRequest>(
+  { region },
+  async (request): Promise<ResignResponse> => {
+    const uid = request.auth?.uid;
+
+    logger.info(`${uid}が降参処理を呼び出しました`);
+
+    if (!uid) {
+      throw getUnauthenticatedError();
+    }
+
+    const { matchId, isHost, expectedNextPhaseAt, expectedSubmissionDeadline } =
+      request.data;
+    if (typeof matchId !== 'string' || !matchId || matchId.includes('/')) {
+      return { isSuccess: false, detail: 'matchIdが不正な値です' };
+    }
+
+    let checkedAt: number = 0;
+    let storedCurrentPhase: string = '';
+    let storedNextPhaseAt: number = 0;
+    let storedSubmissionDeadline: number = 0;
+    const updatedGameWinner = isHost ? GameWinner.GUEST : GameWinner.HOST;
+    const result = await rootOfPublicRef(matchId).transaction(
+      (current: BattleRoomsPublic | null) => {
+        if (current === null) {
+          return current;
+        }
+
+        const host = current.host;
+        const guest = current.guest;
+        if (
+          (uid !== host.uid && uid !== guest.uid) ||
+          isHost !== (uid === host.uid)
+        ) {
+          return current;
+        }
+
+        checkedAt = Date.now();
+        storedCurrentPhase = current.currentPhase;
+        storedNextPhaseAt = current.nextPhaseAt;
+        storedSubmissionDeadline = current.submissionDeadline;
+        // 別フェーズ中・期限切れの提出を受け付けない
+        if (
+          (current.currentPhase !== BattlePhases.SELECTING.name &&
+            current.currentPhase !== BattlePhases.SHOWDOWN.name) ||
+          current.nextPhaseAt !== expectedNextPhaseAt ||
+          current.submissionDeadline !== expectedSubmissionDeadline
+        ) {
+          return current;
+        }
+        if (
+          (current.currentPhase === BattlePhases.SELECTING.name &&
+            current.submissionDeadline <= checkedAt) ||
+          (current.currentPhase === BattlePhases.SHOWDOWN.name &&
+            current.nextPhaseAt <= checkedAt)
+        ) {
+          return current;
+        }
+
+        if (current.gameWinner !== GameWinner.NOT_YET) {
+          // 既に相手が降参済みならば上書き禁止
+          return current;
+        }
+
+        return {
+          ...current,
+          [databaseColumns.battleRooms.gameWinner]: updatedGameWinner,
+          [databaseColumns.battleRooms.currentPhase]:
+            BattlePhases.FINISHED.name,
+          [databaseColumns.battleRooms.isResignSelected]: true,
+          [databaseColumns.battleRooms.submissionDeadline]:
+            calculateSubmissionDeadline(Date.now(), BattlePhases.FINISHED),
+        };
+      },
+    );
+
+    const finalPublic = result.snapshot.val() as BattleRoomsPublic | null;
+    if (finalPublic === null) {
+      return { isSuccess: false, detail: 'matchIdが不正な値です' };
+    }
+
+    const finalHost = finalPublic.host;
+    const finalGuest = finalPublic.guest;
+    if (
+      (uid !== finalHost.uid && uid !== finalGuest.uid) ||
+      isHost !== (uid === finalHost.uid)
+    ) {
+      throw getUnauthenticatedError();
+    }
+
+    const finalPhase = finalPublic.currentPhase;
+    if (
+      storedNextPhaseAt !== expectedNextPhaseAt ||
+      storedSubmissionDeadline !== expectedSubmissionDeadline ||
+      finalPhase !== BattlePhases.FINISHED.name
+    ) {
+      return { isSuccess: false, detail: '既に機を逸している提出です' };
+    }
+    if (
+      (storedCurrentPhase === BattlePhases.SELECTING.name &&
+        storedSubmissionDeadline <= checkedAt) ||
+      (storedCurrentPhase === BattlePhases.SHOWDOWN.name &&
+        storedNextPhaseAt <= checkedAt)
+    ) {
+      return { isSuccess: false, detail: '既に機を逸している提出です' };
+    }
+
+    if (updatedGameWinner !== finalPublic.gameWinner) {
+      return { isSuccess: true, detail: '既に相手が降参済みです' };
+    }
     return { isSuccess: true, detail: '' };
   },
 );

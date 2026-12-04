@@ -113,6 +113,7 @@ export type BattleRoomsPublic = Readonly<PhaseState> & {
   [col.hopeRematch]?: Record<typeof col.host | typeof col.guest, boolean>;
   [col.nextPhaseAt]: number;
   [col.latestFixedTurn]: FixedTurn;
+  [col.isResignSelected]: boolean;
 };
 
 export type BattleRooms = {

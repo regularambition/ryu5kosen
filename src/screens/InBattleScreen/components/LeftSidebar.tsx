@@ -5,19 +5,19 @@ import { useScreenNavigation } from '../../../contexts/ScreenNavigationContext';
 export type LeftSidebarProps = {
   needToBeResignDisplayed: boolean;
   needToBeBackArrowDisplayed: boolean;
-  onResign: () => void;
+  onClickResign: () => void;
 };
 
 export function LeftSidebar({
   needToBeResignDisplayed,
   needToBeBackArrowDisplayed,
-  onResign,
+  onClickResign,
 }: LeftSidebarProps) {
   const { goBack } = useScreenNavigation();
 
   return (
     <>
-      {needToBeResignDisplayed && <ResignButton onClick={onResign} />}
+      {needToBeResignDisplayed && <ResignButton onClick={onClickResign} />}
       {needToBeBackArrowDisplayed && (
         <BackArrowButton
           onClick={() => {

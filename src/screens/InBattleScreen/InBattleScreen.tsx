@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import InBattleScreenLayout from '../../components/layouts/InBattleScreenLayout';
 import IntroField from './components/IntroField';
 import LeftSidebar from './components/LeftSidebar';
@@ -17,6 +17,9 @@ import {
   type BattleRoomsPublic,
 } from '../../../functions/src/shared';
 import { monitorRoom } from '../../api/monitoring';
+import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
+import { ApiProcessingStatus } from '../../types/ApiProcessingStatus';
+import { resign } from '../../api/functions';
 
 function canResign(room: BattleRoomsPublic | null) {
   return (
@@ -88,6 +91,11 @@ function InBattleScreen() {
   const opponentMana = isHost ? guestMana : hostMana;
   const opponentScore = isHost ? guestScore : hostScore;
 
+  const [isResignDialogOpen, setIsResignDialogOpen] = useState(false);
+  const [resignsubmissionStatus, setResignsubmissionStatus] =
+    useState<ApiProcessingStatus>(ApiProcessingStatus.IDLE);
+  const resignsubmissionLocked = useRef(false);
+
   useEffect(() => {
     if (matchId === null) {
       return;
@@ -95,6 +103,11 @@ function InBattleScreen() {
 
     const unsub = monitorRoom(matchId, (updatedRoom) => {
       setRoom(updatedRoom);
+      if (updatedRoom.currentPhase === BattlePhases.FINISHED.name) {
+        setIsResignDialogOpen(false);
+        setResignsubmissionStatus(ApiProcessingStatus.IDLE);
+        resignsubmissionLocked.current = false;
+      }
     });
 
     return () => {
@@ -168,6 +181,7 @@ function InBattleScreen() {
           myRematchDeclaration={
             isHost ? room.hopeRematch?.host : room.hopeRematch?.guest
           }
+          isResignSelected={room.isResignSelected}
         />
       );
     } else {
@@ -175,13 +189,49 @@ function InBattleScreen() {
     }
   };
 
+  async function handleResign() {
+    if (
+      resignsubmissionLocked.current ||
+      matchId === null ||
+      room === null ||
+      (room.currentPhase !== BattlePhases.SELECTING.name &&
+        room.currentPhase !== BattlePhases.SHOWDOWN.name)
+    ) {
+      return;
+    }
+
+    resignsubmissionLocked.current = true;
+    setResignsubmissionStatus(ApiProcessingStatus.PROCESSING);
+
+    try {
+      const { data } = await resign({
+        matchId: matchId,
+        isHost: isHost,
+        expectedNextPhaseAt: room.nextPhaseAt,
+        expectedSubmissionDeadline: room.submissionDeadline,
+      });
+
+      if (data.isSuccess) {
+        return;
+      }
+
+      console.warn(data.detail);
+    } catch (error) {
+      console.error(error);
+    }
+
+    // サーバーからの拒否または通信失敗。手動で再試行できるようにする。
+    resignsubmissionLocked.current = false;
+    setResignsubmissionStatus(ApiProcessingStatus.IDLE);
+  }
+
   return (
     <InBattleScreenLayout
       left={
         <LeftSidebar
           needToBeBackArrowDisplayed={false}
           needToBeResignDisplayed={canResign(room)}
-          onResign={() => alert('後々降参機能を実装予定')}
+          onClickResign={() => setIsResignDialogOpen(true)}
         />
       }
       right={<RightSidebar numberOfSpectators={undefined} />}
@@ -217,6 +267,14 @@ function InBattleScreen() {
       }
     >
       {getDisplayedField()}
+      <ConfirmationDialog
+        open={isResignDialogOpen && canResign(room)}
+        onConfirm={handleResign}
+        onCancel={() => setIsResignDialogOpen(false)}
+        disabledButtons={resignsubmissionStatus !== ApiProcessingStatus.IDLE}
+      >
+        勝負を諦めて降参しますか？
+      </ConfirmationDialog>
     </InBattleScreenLayout>
   );
 }
