@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PlainButton from '../../../components/ui/buttons/PlainButton/PlainButton';
 import PlainButtonPair from '../../../components/ui/buttons/PlainButtonPair/PlainButtonPair';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
@@ -9,6 +9,8 @@ import { GameWinner } from '../../../../functions/src/shared';
 import FailureDialog from '../../../components/ui/dialogs/FailureDialog/FailureDialog';
 import { ScreenId } from '../../../types/ScreenId';
 import { useScreenNavigation } from '../../../contexts/ScreenNavigationContext';
+import { ApiProcessingStatus } from '../../../types/ApiProcessingStatus';
+import { declareRematchWill } from '../../../api/functions';
 
 export type AfterGameFieldProps = {
   submissionDeadline: number;
@@ -16,6 +18,7 @@ export type AfterGameFieldProps = {
   myName: string;
   opponentName: string;
   alreadyDispersed: boolean;
+  myRematchDeclaration: boolean | undefined;
 };
 
 export function AfterGameField({
@@ -24,11 +27,54 @@ export function AfterGameField({
   myName,
   opponentName,
   alreadyDispersed,
+  myRematchDeclaration,
 }: AfterGameFieldProps) {
-  const { isHost } = useCurrentMatch();
+  const { matchId, isHost } = useCurrentMatch();
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
   const { goBackTo } = useScreenNavigation();
+  const [submitStatus, setSubmitStatus] = useState<ApiProcessingStatus>(
+    ApiProcessingStatus.IDLE,
+  );
+  const submitLocked = useRef(false);
+
+  const handleSubmit = async (isRematchHoped: boolean) => {
+    const curTime = currentTime();
+    if (
+      submitLocked.current ||
+      matchId === null ||
+      typeof curTime !== 'number'
+    ) {
+      return;
+    }
+
+    if (submissionDeadline <= curTime) {
+      return;
+    }
+    submitLocked.current = true;
+    setSubmitStatus(ApiProcessingStatus.PROCESSING);
+
+    try {
+      const { data } = await declareRematchWill({
+        matchId: matchId,
+        isHost: isHost,
+        isRematchHoped: isRematchHoped,
+        expectedSubmissionDeadline: submissionDeadline,
+      });
+
+      if (data.isSuccess) {
+        setSubmitStatus(ApiProcessingStatus.COMPLETED);
+        return;
+      }
+
+      console.warn(data.detail);
+    } catch (error) {
+      console.error(error);
+    }
+
+    submitLocked.current = false;
+    setSubmitStatus(ApiProcessingStatus.IDLE);
+  };
 
   useEffect(() => {
     const timerId = startCountDownUi(() => {
@@ -59,6 +105,12 @@ export function AfterGameField({
       ? '引き分け'
       : `${resolvedWinner.slice(0, -1)}の勝利`;
 
+  const isDeclarationUnavailable =
+    alreadyDispersed ||
+    submitStatus !== ApiProcessingStatus.IDLE ||
+    typeof myRematchDeclaration === 'boolean' ||
+    (typeof now === 'number' && submissionDeadline <= now);
+
   return (
     <>
       <h2
@@ -72,15 +124,27 @@ export function AfterGameField({
       >
         {displayedWinner}
       </h2>
-      <h6>同じ相手との再戦を希望しますか？</h6>
+      <h6>
+        {myRematchDeclaration === true
+          ? '再戦を希望しました。相手の選択を待っています…'
+          : myRematchDeclaration === false
+            ? '解散を選択しました。'
+            : '同じ相手との再戦を希望しますか？'}
+      </h6>
       <h6>{rem === null ? '' : `${rem}秒後に強制解散`}</h6>
       <PlainButtonPair>
-        <PlainButton onClick={() => alert('再戦を希望する処理')}>
-          Yes
+        <PlainButton
+          onClick={() => handleSubmit(true)}
+          disabled={isDeclarationUnavailable}
+        >
+          {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'Yes'}
         </PlainButton>
 
-        <PlainButton onClick={() => alert('再戦を希望しない処理')}>
-          No
+        <PlainButton
+          onClick={() => handleSubmit(false)}
+          disabled={isDeclarationUnavailable}
+        >
+          {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'No'}
         </PlainButton>
       </PlainButtonPair>
 

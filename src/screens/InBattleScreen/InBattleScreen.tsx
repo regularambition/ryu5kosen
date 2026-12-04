@@ -165,6 +165,9 @@ function InBattleScreen() {
           opponentName={isHost ? room.guest.userName : room.host.userName}
           submissionDeadline={room.submissionDeadline}
           alreadyDispersed={room.currentPhase === BattlePhases.DISPERSED.name}
+          myRematchDeclaration={
+            isHost ? room.hopeRematch?.host : room.hopeRematch?.guest
+          }
         />
       );
     } else {
