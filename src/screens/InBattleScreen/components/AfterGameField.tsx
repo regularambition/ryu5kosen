@@ -19,6 +19,7 @@ export type AfterGameFieldProps = {
   opponentName: string;
   alreadyDispersed: boolean;
   myRematchDeclaration: boolean | undefined;
+  isResignSelected: boolean;
 };
 
 export function AfterGameField({
@@ -28,6 +29,7 @@ export function AfterGameField({
   opponentName,
   alreadyDispersed,
   myRematchDeclaration,
+  isResignSelected,
 }: AfterGameFieldProps) {
   const { matchId, isHost } = useCurrentMatch();
   const { currentTime } = useTime();
@@ -124,6 +126,7 @@ export function AfterGameField({
       >
         {displayedWinner}
       </h2>
+      {isResignSelected && <h6>降参が選択されました</h6>}
       <h6>
         {myRematchDeclaration === true
           ? '再戦を希望しました。相手の選択を待っています…'

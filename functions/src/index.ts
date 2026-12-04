@@ -52,4 +52,5 @@ export {
   terminateRematchReception,
   clearWaitingEntryWhenDispersed,
   declareRematchWill,
+  resign,
 } from './exported';
