@@ -5,12 +5,21 @@ export type SubmitSelectedActionRequest = {
   action: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
   isHost: boolean;
   turnNo: number | undefined;
+  expectedSubmissionDeadline: number;
 };
 
 export type SubmitSelectedActionResponse =
   | {
       isSuccess: true;
       detail: '';
+    }
+  | {
+      isSuccess: true;
+      detail: '再戦が成立しました';
+    }
+  | {
+      isSuccess: true;
+      detail: '解散となりました';
     }
   | {
       isSuccess: false;

@@ -5,7 +5,10 @@ import { AttackButton } from './buttons/AttackButton';
 import { BeamButton } from './buttons/BeamButton';
 import { ChargeButton } from './buttons/ChargeButton';
 import { DefenseButton } from './buttons/DefenseButton';
-import { BattleActions } from '../../../../functions/src/shared';
+import {
+  BattleActions,
+  SUBMISSION_DEADLINE_BUFFER_MS,
+} from '../../../../functions/src/shared';
 import { useTime } from '../../../contexts/TimeContext';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
@@ -54,6 +57,8 @@ export function SelectingField({
         isHost,
         turnNo,
         action: selectedAction,
+        expectedSubmissionDeadline:
+          submitForciblyAt + SUBMISSION_DEADLINE_BUFFER_MS,
       });
 
       if (data.isSuccess) {

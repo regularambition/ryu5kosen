@@ -1,6 +1,6 @@
 import { getDatabase } from 'firebase-admin/database';
 import { onCall } from 'firebase-functions/https';
-import { getUnauthenticatedError } from '../../hidden';
+import { getInvalidArgumentError, getUnauthenticatedError } from '../../hidden';
 import {
   region,
   databasePaths,
@@ -42,7 +42,8 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
       throw getUnauthenticatedError();
     }
 
-    const { matchId, isHost, turnNo } = request.data;
+    const { matchId, isHost, turnNo, expectedSubmissionDeadline } =
+      request.data;
     if (typeof matchId !== 'string' || !matchId || matchId.includes('/')) {
       return { isSuccess: false, detail: 'matchIdが不正な値です' };
     }
@@ -75,6 +76,7 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
         if (
           turnNo !== latestFixedTurn.turnNo + 1 ||
           turnNo !== current.private.pendingTurn.turnNo ||
+          txPublic.submissionDeadline !== expectedSubmissionDeadline ||
           txPublic.currentPhase !== BattlePhases.SELECTING.name ||
           txPublic.submissionDeadline <= checkedAt
         ) {
@@ -134,6 +136,7 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
     if (
       turnNo !== finalLatestFixedTurn.turnNo + 1 ||
       finalPublic.currentPhase !== BattlePhases.SELECTING.name ||
+      finalPublic.submissionDeadline !== expectedSubmissionDeadline ||
       finalPublic.submissionDeadline <= checkedAt
     ) {
       return { isSuccess: false, detail: '既に機を逸している提出です' };
@@ -169,7 +172,11 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
       throw getUnauthenticatedError();
     }
 
-    const { matchId, isHost, isRematchHoped } = request.data;
+    const { matchId, isHost, isRematchHoped, expectedSubmissionDeadline } =
+      request.data;
+    if (typeof isRematchHoped !== 'boolean') {
+      throw getInvalidArgumentError('isRematchHoped');
+    }
     if (typeof matchId !== 'string' || !matchId || matchId.includes('/')) {
       return { isSuccess: false, detail: 'matchIdが不正な値です' };
     }
@@ -179,6 +186,7 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
       : databaseColumns.battleRooms.guest;
 
     let checkedAt: number = 0;
+    let storedSubmissionDeadline: number = 0;
     const result = await rootOfRoomRef(matchId).transaction(
       (current: BattleRooms | null) => {
         if (current === null) {
@@ -196,8 +204,10 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
         }
 
         checkedAt = Date.now();
+        storedSubmissionDeadline = txPublic.submissionDeadline;
         if (
           txPublic.currentPhase !== BattlePhases.FINISHED.name ||
+          txPublic.submissionDeadline !== expectedSubmissionDeadline ||
           txPublic.submissionDeadline <= checkedAt
         ) {
           // 別フェーズ中・期限切れの提出を受け付けない
@@ -217,8 +227,11 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
         const bothHopeRematch =
           updatedHopeRematch[databaseColumns.battleRooms.host] === true &&
           updatedHopeRematch[databaseColumns.battleRooms.guest] === true;
+        const mustDisperse =
+          updatedHopeRematch[databaseColumns.battleRooms.host] === false ||
+          updatedHopeRematch[databaseColumns.battleRooms.guest] === false;
 
-        if (!isRematchHoped) {
+        if (mustDisperse) {
           // 二人とも再戦希望という結果にならないことが確定しているため解散まで実施
           return {
             ...current,
@@ -226,6 +239,7 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
               ...txPublic,
               hopeRematch: updatedHopeRematch,
               currentPhase: BattlePhases.DISPERSED.name,
+              submissionDeadline: -1,
             },
           };
         } else if (bothHopeRematch) {
@@ -261,16 +275,24 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
 
     const finalPhase = finalPublic.currentPhase;
     const finalHopeRematch = finalPublic?.hopeRematch;
-    if (isRematchHoped) {
-      if (finalPhase === BattlePhases.FINISHED.name) {
-        if (finalHopeRematch?.[rematchKey] !== isRematchHoped) {
-          return { isSuccess: false, detail: '改竄を検知しました' };
-        }
-      } else if (finalPhase !== BattlePhases.INTRO.name) {
-        return { isSuccess: false, detail: '既に機を逸している提出です' };
+    if (
+      (finalPhase !== BattlePhases.FINISHED.name &&
+        finalPhase !== BattlePhases.INTRO.name &&
+        finalPhase !== BattlePhases.DISPERSED.name) ||
+      storedSubmissionDeadline !== expectedSubmissionDeadline ||
+      storedSubmissionDeadline <= checkedAt
+    ) {
+      return { isSuccess: false, detail: '既に機を逸している提出です' };
+    }
+
+    if (finalPhase === BattlePhases.FINISHED.name) {
+      if (finalHopeRematch?.[rematchKey] !== isRematchHoped) {
+        return { isSuccess: false, detail: '改竄を検知しました' };
       }
-    } else if (finalHopeRematch?.[rematchKey] !== isRematchHoped) {
-      return { isSuccess: false, detail: '改竄を検知しました' };
+    } else if (finalPhase === BattlePhases.INTRO.name) {
+      return { isSuccess: true, detail: '再戦が成立しました' };
+    } else {
+      return { isSuccess: true, detail: '解散となりました' };
     }
 
     return { isSuccess: true, detail: '' };

@@ -18,6 +18,7 @@ export type AfterGameFieldProps = {
   myName: string;
   opponentName: string;
   alreadyDispersed: boolean;
+  myRematchDeclaration: boolean | undefined;
 };
 
 export function AfterGameField({
@@ -26,6 +27,7 @@ export function AfterGameField({
   myName,
   opponentName,
   alreadyDispersed,
+  myRematchDeclaration,
 }: AfterGameFieldProps) {
   const { matchId, isHost } = useCurrentMatch();
   const { currentTime } = useTime();
@@ -37,10 +39,18 @@ export function AfterGameField({
   const submitLocked = useRef(false);
 
   const handleSubmit = async (isRematchHoped: boolean) => {
-    if (submitLocked.current || matchId === null) {
+    const curTime = currentTime();
+    if (
+      submitLocked.current ||
+      matchId === null ||
+      typeof curTime !== 'number'
+    ) {
       return;
     }
 
+    if (submissionDeadline <= curTime) {
+      return;
+    }
     submitLocked.current = true;
     setSubmitStatus(ApiProcessingStatus.PROCESSING);
 
@@ -49,6 +59,7 @@ export function AfterGameField({
         matchId: matchId,
         isHost: isHost,
         isRematchHoped: isRematchHoped,
+        expectedSubmissionDeadline: submissionDeadline,
       });
 
       if (data.isSuccess) {
@@ -94,6 +105,12 @@ export function AfterGameField({
       ? '引き分け'
       : `${resolvedWinner.slice(0, -1)}の勝利`;
 
+  const isDeclarationUnavailable =
+    alreadyDispersed ||
+    submitStatus !== ApiProcessingStatus.IDLE ||
+    typeof myRematchDeclaration === 'boolean' ||
+    (typeof now === 'number' && submissionDeadline <= now);
+
   return (
     <>
       <h2
@@ -107,23 +124,25 @@ export function AfterGameField({
       >
         {displayedWinner}
       </h2>
-      <h6>同じ相手との再戦を希望しますか？</h6>
+      <h6>
+        {myRematchDeclaration === true
+          ? '再戦を希望しました。相手の選択を待っています…'
+          : myRematchDeclaration === false
+            ? '解散を選択しました。'
+            : '同じ相手との再戦を希望しますか？'}
+      </h6>
       <h6>{rem === null ? '' : `${rem}秒後に強制解散`}</h6>
       <PlainButtonPair>
         <PlainButton
           onClick={() => handleSubmit(true)}
-          disabled={
-            alreadyDispersed || submitStatus !== ApiProcessingStatus.IDLE
-          }
+          disabled={isDeclarationUnavailable}
         >
           {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'Yes'}
         </PlainButton>
 
         <PlainButton
           onClick={() => handleSubmit(false)}
-          disabled={
-            alreadyDispersed || submitStatus !== ApiProcessingStatus.IDLE
-          }
+          disabled={isDeclarationUnavailable}
         >
           {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'No'}
         </PlainButton>
