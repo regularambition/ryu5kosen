@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import InBattleScreenLayout from '../../components/layouts/InBattleScreenLayout';
 import IntroField from './components/IntroField';
 import LeftSidebar from './components/LeftSidebar';
@@ -17,6 +17,8 @@ import {
   type BattleRoomsPublic,
 } from '../../../functions/src/shared';
 import { monitorRoom } from '../../api/monitoring';
+import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
+import { ApiProcessingStatus } from '../../types/ApiProcessingStatus';
 
 function canResign(room: BattleRoomsPublic | null) {
   return (
@@ -88,6 +90,12 @@ function InBattleScreen() {
   const opponentMana = isHost ? guestMana : hostMana;
   const opponentScore = isHost ? guestScore : hostScore;
 
+  const [isResignDialogOpen, setIsResignDialogOpen] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<ApiProcessingStatus>(
+    ApiProcessingStatus.IDLE,
+  );
+  const submitLocked = useRef(false);
+
   useEffect(() => {
     if (matchId === null) {
       return;
@@ -95,6 +103,11 @@ function InBattleScreen() {
 
     const unsub = monitorRoom(matchId, (updatedRoom) => {
       setRoom(updatedRoom);
+      if (updatedRoom.currentPhase === BattlePhases.FINISHED.name) {
+        setIsResignDialogOpen(false);
+        setSubmitStatus(ApiProcessingStatus.IDLE);
+        submitLocked.current = false;
+      }
     });
 
     return () => {
@@ -181,7 +194,7 @@ function InBattleScreen() {
         <LeftSidebar
           needToBeBackArrowDisplayed={false}
           needToBeResignDisplayed={canResign(room)}
-          onResign={() => alert('後々降参機能を実装予定')}
+          onClickResign={() => setIsResignDialogOpen(true)}
         />
       }
       right={<RightSidebar numberOfSpectators={undefined} />}
@@ -217,6 +230,14 @@ function InBattleScreen() {
       }
     >
       {getDisplayedField()}
+      <ConfirmationDialog
+        open={isResignDialogOpen}
+        onConfirm={() => alert('降参する')}
+        onCancel={() => setIsResignDialogOpen(false)}
+        disabledButtons={submitStatus !== ApiProcessingStatus.IDLE}
+      >
+        勝負を諦めて降参しますか？
+      </ConfirmationDialog>
     </InBattleScreenLayout>
   );
 }
