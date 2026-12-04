@@ -37,5 +37,6 @@ export const databaseColumns = {
     gameWinner: 'gameWinner',
     hopeRematch: 'hopeRematch',
     isResignSelected: 'isResignSelected',
+    isCheatDetected: 'isCheatDetected',
   } as const,
 };

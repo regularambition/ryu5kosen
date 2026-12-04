@@ -114,6 +114,7 @@ export type BattleRoomsPublic = Readonly<PhaseState> & {
   [col.nextPhaseAt]: number;
   [col.latestFixedTurn]: FixedTurn;
   [col.isResignSelected]: boolean;
+  [col.isCheatDetected]: boolean;
 };
 
 export type BattleRooms = {
