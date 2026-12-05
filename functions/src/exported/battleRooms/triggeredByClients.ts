@@ -55,13 +55,17 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
     const action = BattleActionChoiceValidator.fromName(
       request.data.action?.name,
     );
-    if (!action) {
-      return { isSuccess: false, detail: '改竄を検知しました' };
-    }
 
+    const updatedGameWinnerWhenCheat = isHost
+      ? GameWinner.GUEST
+      : GameWinner.HOST;
+    let hasAlreadySubmitted: boolean = false;
+    let isUsingCheat: boolean = false;
     let checkedAt: number = 0;
     const result = await rootOfRoomRef(matchId).transaction(
       (current: BattleRooms | null) => {
+        hasAlreadySubmitted = false;
+        isUsingCheat = false;
         if (current === null) {
           return current;
         }
@@ -92,15 +96,36 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
         const storedMana = isHost
           ? latestFixedTurn.hostMana
           : latestFixedTurn.guestMana;
-        if (!BattleActionChoiceValidator.isValid(action, storedMana)) {
-          // マナが不足する選択は画面で許されていないはずなので改竄扱いとする
-          return current;
+        if (
+          !action ||
+          !BattleActionChoiceValidator.isValid(action, storedMana)
+        ) {
+          // 画面で用意されていない或いはマナが不足する選択はチートとして処理
+          isUsingCheat = true;
+          return {
+            ...current,
+            [databaseColumns.battleRooms.public]: {
+              ...txPublic,
+              [databaseColumns.battleRooms.isCheatDetected]: true,
+              [databaseColumns.battleRooms.gameWinner]:
+                updatedGameWinnerWhenCheat,
+              [databaseColumns.battleRooms.currentPhase]:
+                BattlePhases.FINISHED.name,
+              [databaseColumns.battleRooms.submissionDeadline]:
+                calculateSubmissionDeadline(
+                  Date.now(),
+                  BattlePhases.FINISHED,
+                  true,
+                ),
+            },
+          };
         }
 
         const txPrivate = current.private;
         if (isHost) {
           if (txPrivate.pendingTurn.hostAction !== BattleActions.NOT_YET.name) {
             // 提出済みの状態ならば上書きを許さない
+            hasAlreadySubmitted = true;
             return current;
           }
           txPrivate.pendingTurn.hostAction = action.name;
@@ -109,6 +134,7 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
             txPrivate.pendingTurn.guestAction !== BattleActions.NOT_YET.name
           ) {
             // 提出済みの状態ならば上書きを許さない
+            hasAlreadySubmitted = true;
             return current;
           }
           txPrivate.pendingTurn.guestAction = action.name;
@@ -130,10 +156,14 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
     const finalPublic = finalRoom.public;
     const finalHost = finalPublic.host;
     const finalGuest = finalPublic.guest;
-    if (uid !== finalHost.uid && uid !== finalGuest.uid) {
+    if (
+      (uid !== finalHost.uid && uid !== finalGuest.uid) ||
+      isHost !== (uid === finalHost.uid)
+    ) {
       throw getUnauthenticatedError();
     }
-    if (isHost !== (uid === finalHost.uid)) {
+
+    if (isUsingCheat) {
       return { isSuccess: false, detail: '改竄を検知しました' };
     }
 
@@ -147,19 +177,13 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
       return { isSuccess: false, detail: '既に機を逸している提出です' };
     }
 
-    const finalStoredMana = isHost
-      ? finalLatestFixedTurn.hostMana
-      : finalLatestFixedTurn.guestMana;
-    if (!BattleActionChoiceValidator.isValid(action, finalStoredMana)) {
-      return { isSuccess: false, detail: '改竄を検知しました' };
-    }
-
     const finalPrivate = finalRoom.private;
     if (
-      (isHost && action.name !== finalPrivate.pendingTurn.hostAction) ||
-      (!isHost && action.name !== finalPrivate.pendingTurn.guestAction)
+      (isHost && action?.name !== finalPrivate.pendingTurn.hostAction) ||
+      (!isHost && action?.name !== finalPrivate.pendingTurn.guestAction) ||
+      hasAlreadySubmitted
     ) {
-      return { isSuccess: false, detail: '改竄を検知しました' };
+      return { isSuccess: true, detail: '既に行動を選択済みです' };
     }
 
     return { isSuccess: true, detail: '' };
@@ -205,6 +229,11 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
           (uid !== host.uid && uid !== guest.uid) ||
           isHost !== (uid === host.uid)
         ) {
+          return current;
+        }
+
+        if (txPublic.isCheatDetected) {
+          // チート検出により試合が終わった後にリクエストされた場合は受け付けない
           return current;
         }
 
@@ -271,11 +300,14 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
     const finalPublic = finalRoom.public;
     const finalHost = finalPublic.host;
     const finalGuest = finalPublic.guest;
-    if (uid !== finalHost.uid && uid !== finalGuest.uid) {
+    if (
+      (uid !== finalHost.uid && uid !== finalGuest.uid) ||
+      isHost !== (uid === finalHost.uid)
+    ) {
       throw getUnauthenticatedError();
     }
-    if (isHost !== (uid === finalHost.uid)) {
-      return { isSuccess: false, detail: '改竄を検知しました' };
+    if (finalPublic.isCheatDetected) {
+      return { isSuccess: true, detail: '解散となりました' };
     }
 
     const finalPhase = finalPublic.currentPhase;
