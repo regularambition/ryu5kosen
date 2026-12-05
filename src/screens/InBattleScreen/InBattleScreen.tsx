@@ -182,6 +182,7 @@ function InBattleScreen() {
             isHost ? room.hopeRematch?.host : room.hopeRematch?.guest
           }
           isResignSelected={room.isResignSelected}
+          isCheatDetected={room.isCheatDetected}
         />
       );
     } else {

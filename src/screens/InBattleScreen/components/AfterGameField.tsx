@@ -20,6 +20,7 @@ export type AfterGameFieldProps = {
   alreadyDispersed: boolean;
   myRematchDeclaration: boolean | undefined;
   isResignSelected: boolean;
+  isCheatDetected: boolean;
 };
 
 export function AfterGameField({
@@ -30,6 +31,7 @@ export function AfterGameField({
   alreadyDispersed,
   myRematchDeclaration,
   isResignSelected,
+  isCheatDetected,
 }: AfterGameFieldProps) {
   const { matchId, isHost } = useCurrentMatch();
   const { currentTime } = useTime();
@@ -109,9 +111,16 @@ export function AfterGameField({
 
   const isDeclarationUnavailable =
     alreadyDispersed ||
+    isCheatDetected ||
     submitStatus !== ApiProcessingStatus.IDLE ||
     typeof myRematchDeclaration === 'boolean' ||
     (typeof now === 'number' && submissionDeadline <= now);
+
+  useEffect(() => {
+    if (isCheatDetected && alreadyDispersed) {
+      goBackTo(ScreenId.TOP_MENU);
+    }
+  }, [isCheatDetected, alreadyDispersed, goBackTo]);
 
   return (
     <>
@@ -127,36 +136,49 @@ export function AfterGameField({
         {displayedWinner}
       </h2>
       {isResignSelected && <h6>降参が選択されました</h6>}
-      <h6>
-        {myRematchDeclaration === true
-          ? '再戦を希望しました。相手の選択を待っています…'
-          : myRematchDeclaration === false
-            ? '解散を選択しました。'
-            : '同じ相手との再戦を希望しますか？'}
-      </h6>
-      <h6>{rem === null ? '' : `${rem}秒後に強制解散`}</h6>
-      <PlainButtonPair>
-        <PlainButton
-          onClick={() => handleSubmit(true)}
-          disabled={isDeclarationUnavailable}
-        >
-          {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'Yes'}
-        </PlainButton>
+      {isCheatDetected ? (
+        <>
+          <h6>チートの使用が検出されました</h6>
+          <h6>{rem === null ? '' : `${rem}秒後にトップメニューへ戻ります`}</h6>
+        </>
+      ) : (
+        <>
+          <h6>
+            {myRematchDeclaration === true
+              ? '再戦を希望しました。相手の選択を待っています…'
+              : myRematchDeclaration === false
+                ? '解散を選択しました。'
+                : '同じ相手との再戦を希望しますか？'}
+          </h6>
+          <h6>{rem === null ? '' : `${rem}秒後に強制解散`}</h6>
+          <PlainButtonPair>
+            <PlainButton
+              onClick={() => handleSubmit(true)}
+              disabled={isDeclarationUnavailable}
+            >
+              {submitStatus === ApiProcessingStatus.COMPLETED
+                ? '提出済み'
+                : 'Yes'}
+            </PlainButton>
 
-        <PlainButton
-          onClick={() => handleSubmit(false)}
-          disabled={isDeclarationUnavailable}
-        >
-          {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : 'No'}
-        </PlainButton>
-      </PlainButtonPair>
+            <PlainButton
+              onClick={() => handleSubmit(false)}
+              disabled={isDeclarationUnavailable}
+            >
+              {submitStatus === ApiProcessingStatus.COMPLETED
+                ? '提出済み'
+                : 'No'}
+            </PlainButton>
+          </PlainButtonPair>
 
-      <FailureDialog
-        open={alreadyDispersed}
-        onConfirm={() => goBackTo(ScreenId.TOP_MENU)}
-      >
-        再戦が成立しませんでした。OKを押すとトップメニューへ戻ります。
-      </FailureDialog>
+          <FailureDialog
+            open={alreadyDispersed}
+            onConfirm={() => goBackTo(ScreenId.TOP_MENU)}
+          >
+            再戦が成立しませんでした。OKを押すとトップメニューへ戻ります。
+          </FailureDialog>
+        </>
+      )}
     </>
   );
 }

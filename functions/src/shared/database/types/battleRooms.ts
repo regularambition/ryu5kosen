@@ -1,4 +1,7 @@
-import { SUBMISSION_DEADLINE_BUFFER_MS } from '../../config';
+import {
+  EFFECT_DURATION_WHEN_CHEAT_MS,
+  SUBMISSION_DEADLINE_BUFFER_MS,
+} from '../../config';
 import { databaseColumns } from '../columns';
 
 export const BattlePhases = {
@@ -68,10 +71,14 @@ type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
 export function calculateSubmissionDeadline(
   phaseStartedAt: number,
   phase: typeof BattlePhases.SELECTING | typeof BattlePhases.FINISHED,
+  causedByCheat: boolean = false,
 ): SubmissionDeadline {
   const buffer =
     phase === BattlePhases.SELECTING ? SUBMISSION_DEADLINE_BUFFER_MS : 0;
-  const deadline = phaseStartedAt + phase.durationMilliSec + buffer;
+  const gain = causedByCheat
+    ? EFFECT_DURATION_WHEN_CHEAT_MS
+    : phase.durationMilliSec;
+  const deadline = phaseStartedAt + gain + buffer;
   if (
     !Number.isSafeInteger(phaseStartedAt) ||
     phaseStartedAt < 0 ||
@@ -114,6 +121,7 @@ export type BattleRoomsPublic = Readonly<PhaseState> & {
   [col.nextPhaseAt]: number;
   [col.latestFixedTurn]: FixedTurn;
   [col.isResignSelected]: boolean;
+  [col.isCheatDetected]: boolean;
 };
 
 export type BattleRooms = {

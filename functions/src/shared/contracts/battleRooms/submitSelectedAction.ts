@@ -15,6 +15,10 @@ export type SubmitSelectedActionResponse =
     }
   | {
       isSuccess: true;
+      detail: '既に行動を選択済みです';
+    }
+  | {
+      isSuccess: true;
       detail: '再戦が成立しました';
     }
   | {

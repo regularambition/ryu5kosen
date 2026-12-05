@@ -55,6 +55,7 @@ export function createInitialBattleRoom(
       [col.submissionDeadline]: -1,
       [col.gameWinner]: GameWinner.NOT_YET,
       [col.isResignSelected]: false,
+      [col.isCheatDetected]: false,
     },
   };
 }
