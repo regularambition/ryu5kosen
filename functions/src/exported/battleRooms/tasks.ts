@@ -5,6 +5,7 @@ import {
   BattlePhases,
   BattleRoomsPublic,
   GameWinner,
+  MAX_TURN,
   RandomMatchWaitingEntryStatus,
   TARGET_SCORE,
   TurnWinner,
@@ -140,8 +141,11 @@ type PlayableAction = Exclude<BattleActions, typeof BattleActions.NOT_YET>;
 
 function scoreGain(action: PlayableAction, opponent: PlayableAction): number {
   if (
-    opponent === BattleActions.CHARGE ||
-    (action === BattleActions.BEAM && opponent === BattleActions.DEFENSE)
+    (action === BattleActions.ATTACK && opponent === BattleActions.CHARGE) ||
+    (action === BattleActions.BEAM &&
+      (opponent === BattleActions.ATTACK ||
+        opponent === BattleActions.CHARGE ||
+        opponent === BattleActions.DEFENSE))
   ) {
     return action.scoreGain;
   }
@@ -295,20 +299,10 @@ export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
 
         const latestFixedTurn = room.latestFixedTurn;
         if (
-          Math.max(latestFixedTurn.hostScore, latestFixedTurn.guestScore) <
-          TARGET_SCORE
+          Math.max(latestFixedTurn.hostScore, latestFixedTurn.guestScore) ===
+            TARGET_SCORE ||
+          latestFixedTurn.turnNo === MAX_TURN
         ) {
-          const deadline = calculateSubmissionDeadline(
-            Date.now(),
-            BattlePhases.SELECTING,
-          );
-          return {
-            ...room,
-            currentPhase: BattlePhases.SELECTING.name,
-            submissionDeadline: deadline,
-            nextPhaseAt: deadline,
-          };
-        } else {
           return {
             ...room,
             currentPhase: BattlePhases.FINISHED.name,
@@ -322,6 +316,17 @@ export const terminateShowdown = onTaskDispatched<PhaseShiftTask>(
                 : latestFixedTurn.hostScore < latestFixedTurn.guestScore
                   ? GameWinner.GUEST
                   : GameWinner.DRAW,
+          };
+        } else {
+          const deadline = calculateSubmissionDeadline(
+            Date.now(),
+            BattlePhases.SELECTING,
+          );
+          return {
+            ...room,
+            currentPhase: BattlePhases.SELECTING.name,
+            submissionDeadline: deadline,
+            nextPhaseAt: deadline,
           };
         }
       },

@@ -14,6 +14,7 @@ const fp: Array<FinishingPair> = [
   { winner: PlayerChoice.ATTACK, loser: PlayerChoice.CHARGE },
   { winner: PlayerChoice.BEAM, loser: PlayerChoice.CHARGE },
   { winner: PlayerChoice.BEAM, loser: PlayerChoice.DEFENSE },
+  { winner: PlayerChoice.BEAM, loser: PlayerChoice.ATTACK },
 ];
 
 const choiceDescriptions = new Map<PlayerChoice, readonly string[]>([

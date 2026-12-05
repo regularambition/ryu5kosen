@@ -230,6 +230,7 @@ function InBattleScreen() {
     <InBattleScreenLayout
       left={
         <LeftSidebar
+          turnNo={room?.latestFixedTurn.turnNo}
           needToBeBackArrowDisplayed={false}
           needToBeResignDisplayed={canResign(room)}
           onClickResign={() => setIsResignDialogOpen(true)}
