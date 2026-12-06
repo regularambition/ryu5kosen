@@ -5,6 +5,7 @@ import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/C
 import {
   databasePaths,
   RandomMatchWaitingEntryStatus,
+  type BattleRoomsPublic,
   type JoinRandomMatchQueueRequest,
   type RandomMatchWaitingEntry,
 } from '../../../functions/src/shared';
@@ -12,7 +13,7 @@ import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
 import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
 import { useTime } from '../../contexts/TimeContext';
 import { joinRandomMatchQueue } from '../../api/functions';
-import { monitorStatus } from '../../api/monitoring';
+import { monitorRoom, monitorStatus } from '../../api/monitoring';
 import { auth, db } from '../../firebase';
 import './RandomOpponentSearchingScreen.css';
 import { startCountDownUi, toDisplayedSecond } from '../../repetitive';
@@ -20,6 +21,10 @@ import { cancelWaitingEntry } from '../../api/functions/randomMatchWaitingEntrie
 import FailureDialog from '../../components/ui/dialogs/FailureDialog/FailureDialog';
 import { FirebaseError } from 'firebase/app';
 import { ScreenId } from '../../types/ScreenId';
+import {
+  RECONNECT_STORAGE_KEY,
+  type ReconnectInfo,
+} from '../../types/ReconnectInfo';
 
 function RandomOpponentSearchingScreen() {
   const { goBack, navigate } = useScreenNavigation();
@@ -58,6 +63,8 @@ function RandomOpponentSearchingScreen() {
   const [isCancelSelected, setIsCancelSelected] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
   const [isCancelProcessing, setIsCancelProcessing] = useState(false);
+
+  const [room, setRoom] = useState<BattleRoomsPublic | null>(null);
 
   const retrySearch = () => {
     setJoinFailureInfo(null);
@@ -228,10 +235,37 @@ function RandomOpponentSearchingScreen() {
       navigate(ScreenId.IN_BATTLE);
     }, DELAY_MS);
 
+    const unsub = monitorRoom(matchedId, (updatedRoom) => {
+      setRoom(updatedRoom);
+    });
+
     return () => {
+      if (unsub) {
+        unsub();
+      }
       window.clearTimeout(timerId);
     };
   }, [matchedId, isHost, navigate, setCurrentMatch]);
+
+  useEffect(() => {
+    if (room === null || matchedId === null || typeof isHost !== 'boolean') {
+      return;
+    }
+
+    const cur = currentTime();
+    if (cur === null) {
+      return;
+    }
+
+    const opponent = isHost ? room.guest : room.host;
+    const reconnectInfo: ReconnectInfo = {
+      matchId: matchedId,
+      isHost: isHost,
+      opponentName: opponent.userName,
+      creationTime: cur,
+    };
+    localStorage.setItem(RECONNECT_STORAGE_KEY, JSON.stringify(reconnectInfo));
+  }, [room, matchedId, isHost, currentTime]);
 
   const handleWhenFailureDialogOK = () => {
     if (joinFailureInfo === null || currentEntry !== null) {
