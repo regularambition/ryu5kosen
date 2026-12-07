@@ -16,6 +16,8 @@ import type {
   BattleRoomsPublic,
   DeclareRematchWillRequest,
   DeclareRematchWillResponse,
+  ReconnectIfPossibleRequest,
+  ReconnectIfPossibleResponse,
   ResignRequest,
   ResignResponse,
   SubmitSelectedActionRequest,
@@ -447,5 +449,132 @@ export const resign = onCall<ResignRequest>(
       return { isSuccess: true, detail: '既に相手が降参済みです' };
     }
     return { isSuccess: true, detail: '' };
+  },
+);
+
+export const reconnectIfPossible = onCall<ReconnectIfPossibleRequest>(
+  { region },
+  async (request): Promise<ReconnectIfPossibleResponse> => {
+    const uid = request.auth?.uid;
+
+    logger.info(`${uid}が再接続処理を呼び出しました`);
+
+    if (!uid) {
+      throw getUnauthenticatedError();
+    }
+
+    const { matchId, isHost, expectedGameStartedAt } = request.data;
+    if (typeof matchId !== 'string' || !matchId || matchId.includes('/')) {
+      return { isSuccess: false, detail: 'matchIdが不正な値です' };
+    }
+
+    const entryRef = await getDatabase().ref(
+      databasePaths.randomMatchWaitingEntries.rootOfEachUser(uid),
+    );
+    const entrySnapshot = await entryRef.get();
+    if (
+      !entrySnapshot.exists() ||
+      entrySnapshot
+        .child(databaseColumns.randomMatchWaitingEntries.matchId)
+        .val() !== matchId
+    ) {
+      return { isSuccess: false, detail: '既に存在しない部屋' };
+    }
+
+    let isExpired: boolean = false;
+    let isInReconnectGrace: boolean = false;
+    let canReconnect: boolean = false;
+    const result = await rootOfPublicRef(matchId).transaction(
+      (current: BattleRoomsPublic | null) => {
+        isExpired = false;
+        isInReconnectGrace = false;
+        canReconnect = false;
+
+        if (current === null) {
+          return current;
+        }
+
+        const host = current.host;
+        const guest = current.guest;
+        if (
+          (uid !== host.uid && uid !== guest.uid) ||
+          isHost !== (uid === host.uid)
+        ) {
+          return current;
+        }
+
+        if (
+          current.currentPhase === BattlePhases.FINISHED.name ||
+          current.currentPhase === BattlePhases.DISPERSED.name ||
+          current.nextPhaseAt <= Date.now() ||
+          current.gameStartedAt !== expectedGameStartedAt
+        ) {
+          isExpired = true;
+          return current;
+        }
+
+        if (current.currentPhase === BattlePhases.RECONNECT_GRACE.name) {
+          // 完全に切断と見なされている場合のみ分岐が必要
+          isInReconnectGrace = true;
+          if (isHost) {
+            canReconnect = host.canReconnect;
+          } else {
+            canReconnect = guest.canReconnect;
+          }
+        }
+
+        if (!isInReconnectGrace || !canReconnect) {
+          return current;
+        }
+
+        const player = isHost ? host : guest;
+        const playerRoleKey = isHost
+          ? databaseColumns.battleRooms.host
+          : databaseColumns.battleRooms.guest;
+        return {
+          ...current,
+          [playerRoleKey]: {
+            ...player,
+            [databaseColumns.battleRooms.canReconnect]: false,
+            [databaseColumns.battleRooms.isDisconnected]: false,
+          },
+          [databaseColumns.battleRooms.currentPhase]:
+            BattlePhases.SELECTING.name,
+          [databaseColumns.battleRooms.submissionDeadline]:
+            calculateSubmissionDeadline(Date.now(), BattlePhases.SELECTING),
+        };
+      },
+    );
+
+    const finalRoom = result.snapshot.val() as BattleRoomsPublic | null;
+    if (finalRoom === null) {
+      return { isSuccess: false, detail: '既に存在しない部屋' };
+    }
+
+    const finalHost = finalRoom.host;
+    const finalGuest = finalRoom.guest;
+    if (
+      (uid !== finalHost.uid && uid !== finalGuest.uid) ||
+      isHost !== (uid === finalHost.uid)
+    ) {
+      throw getUnauthenticatedError();
+    }
+
+    if (isExpired) {
+      return { isSuccess: false, detail: '既に再接続可能期間終了済み' };
+    }
+
+    if (!isInReconnectGrace) {
+      return { isSuccess: true, detail: '消費せず再接続成功' };
+    }
+
+    if (canReconnect) {
+      return {
+        isSuccess: true,
+        detail: '消費したうえで再接続成功なので次からは不可能',
+      };
+    } else {
+      return { isSuccess: false, detail: '既に再接続権消費済み' };
+    }
   },
 );

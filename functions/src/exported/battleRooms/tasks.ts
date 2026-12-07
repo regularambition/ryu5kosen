@@ -39,8 +39,16 @@ export function createInitialBattleRoom(
       },
     },
     [col.public]: {
-      [col.host]: host,
-      [col.guest]: guest,
+      [col.host]: {
+        ...host,
+        [databaseColumns.battleRooms.canReconnect]: true,
+        [databaseColumns.battleRooms.isDisconnected]: false,
+      },
+      [col.guest]: {
+        ...guest,
+        [databaseColumns.battleRooms.canReconnect]: true,
+        [databaseColumns.battleRooms.isDisconnected]: false,
+      },
       [col.currentPhase]: BattlePhases.INTRO.name,
       [col.nextPhaseAt]: now + BattlePhases.INTRO.durationMilliSec,
       [col.latestFixedTurn]: {
@@ -57,6 +65,7 @@ export function createInitialBattleRoom(
       [col.gameWinner]: GameWinner.NOT_YET,
       [col.isResignSelected]: false,
       [col.isCheatDetected]: false,
+      [col.gameStartedAt]: Date.now(),
     },
   };
 }
@@ -354,7 +363,8 @@ export const scheduleRematchReceptionTermination = onValueWritten(
 
     if (
       before?.currentPhase !== BattlePhases.SHOWDOWN.name &&
-      before?.currentPhase !== BattlePhases.SELECTING.name
+      before?.currentPhase !== BattlePhases.SELECTING.name &&
+      before?.currentPhase !== BattlePhases.RECONNECT_GRACE.name
     ) {
       return;
     }
@@ -448,6 +458,214 @@ export const clearWaitingEntryWhenDispersed = onValueWritten(
           return entry;
         });
       }),
+    );
+  },
+);
+
+const goToReconnectGraceQueue = generateTaskName('goToReconnectGrace');
+
+export const scheduleGoToReconnectGrace = onValueWritten(
+  {
+    ref: databasePaths.battleRooms.rootOfPublic('{matchId}'),
+    region,
+    retry: true,
+  },
+  async (event) => {
+    const before = event.data.before.val() as BattleRoomsPublic | null;
+    const after = event.data.after.val() as BattleRoomsPublic | null;
+
+    if (
+      after?.currentPhase !== BattlePhases.SELECTING.name ||
+      (before?.currentPhase !== BattlePhases.INTRO.name &&
+        before?.currentPhase !== BattlePhases.RECONNECT_GRACE.name &&
+        before?.currentPhase !== BattlePhases.SHOWDOWN.name)
+    ) {
+      return;
+    }
+
+    const queue = getFunctions().taskQueue<PhaseShiftTask>(
+      goToReconnectGraceQueue,
+    );
+    await queue.enqueue(
+      { matchId: event.params.matchId, nextPhaseAt: after.submissionDeadline },
+      { scheduleTime: new Date(after.submissionDeadline) },
+    );
+  },
+);
+
+const terminateReconnectGraceQueue = generateTaskName(
+  'terminateReconnectGrace',
+);
+
+export const goToReconnectGrace = onTaskDispatched<PhaseShiftTask>(
+  {
+    region,
+    retryConfig: { maxAttempts: 5, minBackoffSeconds: 1 },
+  },
+  async ({ data: { matchId, nextPhaseAt: submissionDeadline } }) => {
+    if (Date.now() < submissionDeadline) {
+      throw new Error('フェーズの切り替え時刻に達していません。');
+    }
+
+    const publicRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfPublic(matchId),
+    );
+
+    const result = await publicRef.transaction(
+      (room: BattleRooms | null): BattleRooms | null => {
+        if (room === null) {
+          return room;
+        }
+
+        const txPublic = room.public;
+        if (
+          txPublic?.currentPhase !== BattlePhases.SELECTING.name ||
+          txPublic.submissionDeadline !== submissionDeadline
+        ) {
+          return room;
+        }
+
+        const txPrivate = room.private;
+        const pendingTurn = txPrivate.pendingTurn;
+        let bothDisconnected: boolean = false;
+        let hostDisconnected: boolean = false;
+        if (
+          pendingTurn.hostAction !== BattleActions.NOT_YET.name &&
+          pendingTurn.guestAction !== BattleActions.NOT_YET.name
+        ) {
+          return room;
+        } else if (
+          pendingTurn.hostAction === BattleActions.NOT_YET.name &&
+          pendingTurn.guestAction === BattleActions.NOT_YET.name
+        ) {
+          bothDisconnected = true;
+        } else {
+          hostDisconnected =
+            pendingTurn.hostAction === BattleActions.NOT_YET.name;
+        }
+
+        if (bothDisconnected) {
+          return {
+            ...room,
+            [databaseColumns.battleRooms.public]: {
+              ...txPublic,
+              [databaseColumns.battleRooms.gameWinner]: GameWinner.DRAW,
+              [databaseColumns.battleRooms.currentPhase]:
+                BattlePhases.FINISHED.name,
+              [databaseColumns.battleRooms.submissionDeadline]:
+                calculateSubmissionDeadline(
+                  Date.now(),
+                  BattlePhases.FINISHED,
+                  true,
+                ),
+            },
+          };
+        }
+
+        const host = txPublic.host;
+        const guest = txPublic.guest;
+        const disconnectedPlayer = hostDisconnected ? host : guest;
+        const disconnectedPlayerKey = hostDisconnected
+          ? databaseColumns.battleRooms.host
+          : databaseColumns.battleRooms.guest;
+        const winner = hostDisconnected ? GameWinner.GUEST : GameWinner.HOST;
+        if (disconnectedPlayer.canReconnect) {
+          return {
+            ...room,
+            [databaseColumns.battleRooms.public]: {
+              ...txPublic,
+              [disconnectedPlayerKey]: {
+                ...disconnectedPlayer,
+                [databaseColumns.battleRooms.isDisconnected]: true,
+              },
+              [databaseColumns.battleRooms.currentPhase]:
+                BattlePhases.RECONNECT_GRACE.name,
+              [databaseColumns.battleRooms.submissionDeadline]: -1,
+              [databaseColumns.battleRooms.nextPhaseAt]:
+                Date.now() + BattlePhases.RECONNECT_GRACE.durationMilliSec,
+            },
+          };
+        } else {
+          return {
+            ...room,
+            [databaseColumns.battleRooms.public]: {
+              ...txPublic,
+              [disconnectedPlayerKey]: {
+                ...disconnectedPlayer,
+                [databaseColumns.battleRooms.isDisconnected]: true,
+              },
+              [databaseColumns.battleRooms.gameWinner]: winner,
+              [databaseColumns.battleRooms.currentPhase]:
+                BattlePhases.FINISHED.name,
+              [databaseColumns.battleRooms.submissionDeadline]:
+                calculateSubmissionDeadline(
+                  Date.now(),
+                  BattlePhases.FINISHED,
+                  true,
+                ),
+            },
+          };
+        }
+      },
+    );
+
+    if (!result.snapshot.exists()) {
+      return;
+    }
+
+    const finalRoom: BattleRooms = result.snapshot.val();
+    const finalPublic = finalRoom.public;
+    const finalPhase = finalPublic.currentPhase;
+    if (finalPhase === BattlePhases.RECONNECT_GRACE.name) {
+      const finalNextPhaseAt = finalPublic.nextPhaseAt;
+      const queue = getFunctions().taskQueue<PhaseShiftTask>(
+        terminateReconnectGraceQueue,
+      );
+      await queue.enqueue(
+        { matchId: matchId, nextPhaseAt: finalNextPhaseAt },
+        { scheduleTime: new Date(finalNextPhaseAt) },
+      );
+    }
+  },
+);
+
+export const terminateReconnectGrace = onTaskDispatched<PhaseShiftTask>(
+  {
+    region,
+    retryConfig: { maxAttempts: 5, minBackoffSeconds: 1 },
+  },
+  async ({ data: { matchId, nextPhaseAt } }) => {
+    if (Date.now() < nextPhaseAt) {
+      throw new Error('フェーズの切り替え時刻に達していません。');
+    }
+
+    const publicRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfPublic(matchId),
+    );
+
+    await publicRef.transaction(
+      (room: BattleRoomsPublic | null): BattleRoomsPublic | null => {
+        if (
+          room?.currentPhase !== BattlePhases.RECONNECT_GRACE.name ||
+          room.nextPhaseAt !== nextPhaseAt
+        ) {
+          return room;
+        }
+
+        const winner = room.host.isDisconnected
+          ? GameWinner.GUEST
+          : GameWinner.HOST;
+        return {
+          ...room,
+          currentPhase: BattlePhases.FINISHED.name,
+          submissionDeadline: calculateSubmissionDeadline(
+            Date.now(),
+            BattlePhases.FINISHED,
+            true,
+          ),
+          gameWinner: winner,
+        };
+      },
     );
   },
 );
