@@ -154,7 +154,7 @@ export function AfterGameField({
         </>
       ) : endedByDisconnect ? (
         <>
-          <h6>相手の回線が切断されました</h6>
+          <h6>回線が切断されました</h6>
           <h6>{rem === null ? '' : `${rem}秒後にトップメニューへ戻ります`}</h6>
         </>
       ) : (

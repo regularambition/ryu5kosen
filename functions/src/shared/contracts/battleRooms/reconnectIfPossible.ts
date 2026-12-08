@@ -10,4 +10,5 @@ export type ReconnectIfPossibleResponse =
   | { isSuccess: false; detail: '既に存在しない部屋' }
   | { isSuccess: false; detail: '既に再接続権消費済み' }
   | { isSuccess: false; detail: '既に再接続可能期間終了済み' }
-  | { isSuccess: false; detail: 'matchIdが不正な値です' };
+  | { isSuccess: false; detail: 'matchIdが不正な値です' }
+  | { isSuccess: false; detail: '再接続猶予フェーズへの遷移が未済' };

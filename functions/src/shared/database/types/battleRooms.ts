@@ -52,6 +52,7 @@ export type BattlePlayer = {
   [col.userName]: string;
   [col.canReconnect]: boolean;
   [col.isDisconnected]: boolean;
+  [col.alreadySubmitted]: boolean;
 };
 
 type Turn<Action extends ActionName> = {

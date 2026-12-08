@@ -26,6 +26,7 @@ function TopMenuScreen() {
   const { setCurrentMatch } = useCurrentMatch();
   const [isFailureDialogOpen, setIsFailureDialogOpen] =
     useState<boolean>(false);
+  const [isNotGraceYet, setIsNotGraceYet] = useState<boolean>(false);
 
   const reconnectInfo: ReconnectInfo | null =
     typeof reconnectInfoJsonString === 'string'
@@ -43,6 +44,7 @@ function TopMenuScreen() {
 
     isReconnecting.current = true;
     setReconnectingStatus(ApiProcessingStatus.PROCESSING);
+    setIsNotGraceYet(false);
     const request: ReconnectIfPossibleRequest = {
       matchId: reconnectInfo.matchId,
       isHost: reconnectInfo.isHost,
@@ -60,7 +62,13 @@ function TopMenuScreen() {
         navigate(ScreenId.IN_BATTLE);
       } else {
         console.warn(response.data.detail);
-        setIsFailureDialogOpen(true);
+        if (response.data.detail !== '再接続猶予フェーズへの遷移が未済') {
+          setIsFailureDialogOpen(true);
+        } else {
+          setIsNotGraceYet(true);
+          isReconnecting.current = false;
+          setReconnectingStatus(ApiProcessingStatus.IDLE);
+        }
       }
     } catch (error) {
       console.error(error);
@@ -110,7 +118,9 @@ function TopMenuScreen() {
           reconnectingStatus === ApiProcessingStatus.IDLE ? 'No' : '再接続中...'
         }
       >
-        再接続先の情報が残っています。対戦へ再接続しますか？
+        {isNotGraceYet
+          ? '再接続猶予フェーズへの遷移が未済のため許可が下りませんでした。少し待ってやり直してください。'
+          : '再接続先の情報が残っています。対戦へ再接続しますか？'}
       </ConfirmationDialog>
 
       <FailureDialog

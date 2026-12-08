@@ -43,11 +43,13 @@ export function createInitialBattleRoom(
         ...host,
         [databaseColumns.battleRooms.canReconnect]: true,
         [databaseColumns.battleRooms.isDisconnected]: false,
+        [databaseColumns.battleRooms.alreadySubmitted]: false,
       },
       [col.guest]: {
         ...guest,
         [databaseColumns.battleRooms.canReconnect]: true,
         [databaseColumns.battleRooms.isDisconnected]: false,
+        [databaseColumns.battleRooms.alreadySubmitted]: false,
       },
       [col.currentPhase]: BattlePhases.INTRO.name,
       [col.nextPhaseAt]: now + BattlePhases.INTRO.durationMilliSec,
@@ -219,6 +221,8 @@ export const finalizeSubmittedTurn = onValueWritten(
           ...room,
           public: {
             ...room.public,
+            host: { ...room.public.host, alreadySubmitted: false },
+            guest: { ...room.public.guest, alreadySubmitted: false },
             latestFixedTurn: {
               turnNo: pending.turnNo,
               hostAction: host.name,

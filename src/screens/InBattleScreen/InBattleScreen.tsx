@@ -51,6 +51,7 @@ type TurnSelectionProps = {
   submitForciblyAt: number;
   isReconnectGracePhase: boolean;
   graceEndsAt: number;
+  alreadySubmitted: boolean;
 };
 
 function TurnSelection({
@@ -59,6 +60,7 @@ function TurnSelection({
   submitForciblyAt,
   isReconnectGracePhase,
   graceEndsAt,
+  alreadySubmitted,
 }: TurnSelectionProps) {
   const [selectedAction, setSelectedAction] = useState<
     Exclude<BattleActions, typeof BattleActions.NOT_YET>
@@ -83,6 +85,7 @@ function TurnSelection({
       onBeam={() => selectActionIfValid(BattleActions.BEAM)}
       isReconnectGracePhase={isReconnectGracePhase}
       graceEndsAt={graceEndsAt}
+      alreadySubmitted={alreadySubmitted}
     />
   );
 }
@@ -192,6 +195,9 @@ function InBattleScreen() {
       room.currentPhase === BattlePhases.RECONNECT_GRACE.name
     ) {
       const turnNo = room.latestFixedTurn.turnNo + 1;
+      const myAlreadySubmitted = isHost
+        ? room.host.alreadySubmitted
+        : room.guest.alreadySubmitted;
 
       return (
         <TurnSelection
@@ -205,6 +211,7 @@ function InBattleScreen() {
             room.currentPhase === BattlePhases.RECONNECT_GRACE.name
           }
           graceEndsAt={room.nextPhaseAt}
+          alreadySubmitted={myAlreadySubmitted}
         />
       );
     } else if (room.currentPhase === BattlePhases.SHOWDOWN.name) {

@@ -10,6 +10,7 @@ import {
   databaseColumns,
   GameWinner,
   calculateSubmissionDeadline,
+  SUBMISSION_DEADLINE_BUFFER_MS,
 } from '../../shared';
 import type {
   BattleRooms,
@@ -131,6 +132,7 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
             return current;
           }
           txPrivate.pendingTurn.hostAction = action.name;
+          txPublic.host.alreadySubmitted = true;
         } else {
           if (
             txPrivate.pendingTurn.guestAction !== BattleActions.NOT_YET.name
@@ -140,6 +142,7 @@ export const submitSelectedAction = onCall<SubmitSelectedActionRequest>(
             return current;
           }
           txPrivate.pendingTurn.guestAction = action.name;
+          txPublic.guest.alreadySubmitted = true;
         }
 
         const updatedRoom: BattleRooms = {
@@ -464,7 +467,8 @@ const ReconnectDecision = {
   REJOIN: 'rejoin',
   WITH_CONSUMPTION_OF_RIGHT: 'withConsumptionOfRight',
   EXPIRED: 'expired',
-  ALREADY_LOST_USED: 'alreadyLostRight',
+  ALREADY_LOST_RIGHT: 'alreadyLostRight',
+  NOT_GRACE_YET: 'notGraceYet',
 };
 type ReconnectDecision =
   (typeof ReconnectDecision)[keyof typeof ReconnectDecision];
@@ -488,12 +492,12 @@ function decideReconnect(
     }
     return player.canReconnect
       ? ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT
-      : ReconnectDecision.ALREADY_LOST_USED;
+      : ReconnectDecision.ALREADY_LOST_RIGHT;
   }
 
   if (
     state.currentPhase !== BattlePhases.SELECTING.name ||
-    now < state.submissionDeadline
+    now < state.submissionDeadline - SUBMISSION_DEADLINE_BUFFER_MS
   ) {
     return ReconnectDecision.REJOIN;
   }
@@ -519,14 +523,12 @@ function decideReconnect(
   if (now >= graceEndsAt) {
     return ReconnectDecision.EXPIRED;
   }
-  if (!state[submissionMissingRole].canReconnect) {
-    return myRole === submissionMissingRole
-      ? ReconnectDecision.ALREADY_LOST_USED
-      : ReconnectDecision.EXPIRED;
+  if (myRole !== submissionMissingRole) {
+    return ReconnectDecision.REJOIN;
   }
-  return myRole === submissionMissingRole
-    ? ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT
-    : ReconnectDecision.REJOIN;
+  return player.canReconnect
+    ? ReconnectDecision.NOT_GRACE_YET
+    : ReconnectDecision.ALREADY_LOST_RIGHT;
 }
 
 export const reconnectIfPossible = onCall<ReconnectIfPossibleRequest>(
@@ -630,9 +632,13 @@ export const reconnectIfPossible = onCall<ReconnectIfPossibleRequest>(
         isSuccess: false,
         detail: '既に再接続可能期間終了済み',
       },
-      [ReconnectDecision.ALREADY_LOST_USED]: {
+      [ReconnectDecision.ALREADY_LOST_RIGHT]: {
         isSuccess: false,
         detail: '既に再接続権消費済み',
+      },
+      [ReconnectDecision.NOT_GRACE_YET]: {
+        isSuccess: false,
+        detail: '再接続猶予フェーズへの遷移が未済',
       },
     } satisfies Record<ReconnectDecision, ReconnectIfPossibleResponse>;
 

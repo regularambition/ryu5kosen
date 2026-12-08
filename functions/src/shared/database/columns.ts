@@ -41,5 +41,6 @@ export const databaseColumns = {
     canReconnect: 'canReconnect',
     isDisconnected: 'isDisconnected',
     gameStartedAt: 'gameStartedAt',
+    alreadySubmitted: 'alreadySubmitted',
   } as const,
 };

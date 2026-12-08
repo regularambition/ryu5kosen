@@ -160,6 +160,7 @@ async function createMatchIfPossible(uid: string, searchId: string) {
         [col.userName]: root.users?.[playerUid]?.userName ?? 'Player',
         [col.canReconnect]: true,
         [col.isDisconnected]: false,
+        [col.alreadySubmitted]: false,
       });
       rooms[matchId] = createInitialBattleRoom(
         player(otherUid),
