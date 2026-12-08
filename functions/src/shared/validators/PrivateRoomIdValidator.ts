@@ -32,4 +32,12 @@ export class PrivateRoomIdValidator {
   static hint() {
     return PrivateRoomIdValidator.HINT;
   }
+
+  static maxPrivateRoomReservationCount() {
+    return 100000000;
+  }
+
+  static toRoomId(num: number) {
+    return String(num).padStart(this.LENGTH, '0');
+  }
 }

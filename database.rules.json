@@ -20,6 +20,11 @@
           ".read": "auth != null && (auth.uid === data.child('host').child('uid').val() || auth.uid === data.child('guest').child('uid').val())"
         }
       }
+    },
+    "privateRoomReservations": {
+      "$roomId": {
+        ".read": "auth != null"
+      }
     }
   }
 }

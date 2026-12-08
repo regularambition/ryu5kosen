@@ -33,4 +33,18 @@ export const databasePaths = {
     rootOfPublic: (matchId: string) =>
       `${databasePaths.battleRooms.rootOfRoom(matchId)}/${databaseColumns.battleRooms.public}`,
   },
+
+  privateRoomReservations: {
+    rootOfTable: () => `${databaseColumns.privateRoomReservations.nameOfTable}`,
+    rootOfEachRoom: (roomId: string) =>
+      `${databasePaths.privateRoomReservations.rootOfTable()}/${roomId}`,
+    host: (roomId: string) =>
+      `${databasePaths.privateRoomReservations.rootOfEachRoom(roomId)}/${databaseColumns.privateRoomReservations.host}`,
+    guest: (roomId: string) =>
+      `${databasePaths.privateRoomReservations.rootOfEachRoom(roomId)}/${databaseColumns.privateRoomReservations.guest}`,
+    expiresAt: (roomId: string) =>
+      `${databasePaths.privateRoomReservations.rootOfEachRoom(roomId)}/${databaseColumns.privateRoomReservations.expiresAt}`,
+    matchId: (roomId: string) =>
+      `${databasePaths.privateRoomReservations.rootOfEachRoom(roomId)}/${databaseColumns.privateRoomReservations.matchId}`,
+  },
 };

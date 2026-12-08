@@ -57,4 +57,5 @@ export {
   goToReconnectGrace,
   terminateReconnectGrace,
   reconnectIfPossible,
+  reservePrivateRoom,
 } from './exported';

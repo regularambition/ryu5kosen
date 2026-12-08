@@ -43,4 +43,14 @@ export const databaseColumns = {
     gameStartedAt: 'gameStartedAt',
     alreadySubmitted: 'alreadySubmitted',
   } as const,
+
+  privateRoomReservations: {
+    nameOfTable: 'privateRoomReservations',
+    host: 'host',
+    guest: 'guest',
+    uid: 'uid',
+    userName: 'userName',
+    expiresAt: 'expiresAt',
+    matchId: 'matchId',
+  } as const,
 };
