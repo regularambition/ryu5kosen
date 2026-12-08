@@ -13,6 +13,8 @@ import RandomOpponentSearchingScreen from './screens/RandomOpponentSearchingScre
 import { useReloadPrevention } from './hooks/useReloadPrevention';
 import InBattleScreen from './screens/InBattleScreen/InBattleScreen';
 import CurrentMatchProvider from './contexts/CurrentMatchProvider';
+import PrivateHostOrGuestScreen from './screens/PrivateHostOrGuestScreen/PrivateHostOrGuestScreen';
+import PrivateGuestScreen from './screens/PrivateGuestScreen/PrivateGuestScreen';
 
 const GAME_LOCK_NAME = 'ryu5kosen:game-session';
 
@@ -47,15 +49,24 @@ function App() {
     if (currentScreen === ScreenId.MATCH_TYPE_SELECT) {
       return <MatchTypeSelectScreen />;
     }
-    return (
-      <CurrentMatchProvider>
-        {currentScreen === ScreenId.RANDOM_OPPONENT_SEARCHING ? (
+    if (currentScreen === ScreenId.RANDOM_OPPONENT_SEARCHING) {
+      return (
+        <CurrentMatchProvider>
           <RandomOpponentSearchingScreen />
-        ) : (
+        </CurrentMatchProvider>
+      );
+    }
+    if (currentScreen === ScreenId.IN_BATTLE) {
+      return (
+        <CurrentMatchProvider>
           <InBattleScreen />
-        )}
-      </CurrentMatchProvider>
-    );
+        </CurrentMatchProvider>
+      );
+    }
+    if (currentScreen === ScreenId.PRIVATE_HOST_OR_GUEST) {
+      return <PrivateHostOrGuestScreen />;
+    }
+    return <PrivateGuestScreen />;
   };
 
   const { loadUserName } = useUser();

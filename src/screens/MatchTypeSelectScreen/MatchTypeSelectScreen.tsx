@@ -16,7 +16,7 @@ function MatchTypeSelectScreen() {
           ランダムマッチ
         </PlainButton>
 
-        <PlainButton onClick={() => navigate(ScreenId.IN_BATTLE)}>
+        <PlainButton onClick={() => navigate(ScreenId.PRIVATE_HOST_OR_GUEST)}>
           プライベートマッチ
         </PlainButton>
       </PlainButtonPair>

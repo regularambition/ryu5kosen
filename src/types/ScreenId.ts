@@ -7,6 +7,9 @@ export const ScreenId = {
   MATCH_TYPE_SELECT: 'MatchTypeSelect',
   RANDOM_OPPONENT_SEARCHING: 'RandomOpponentSearching',
   IN_BATTLE: 'InBattle',
+  PRIVATE_HOST_OR_GUEST: 'PrivateHostOrGuest',
+  PRIVATE_HOST: 'PrivateHost',
+  PRIVATE_GUEST: 'PrivateGuest',
 } as const;
 
 export type ScreenId = (typeof ScreenId)[keyof typeof ScreenId];
@@ -28,6 +31,12 @@ export function getScreenTitle(screenId: ScreenId) {
     return 'マッチング中';
   } else if (screenId === ScreenId.IN_BATTLE) {
     return '対戦中';
+  } else if (screenId === ScreenId.PRIVATE_HOST_OR_GUEST) {
+    return 'ホスト・ゲスト選択';
+  } else if (screenId === ScreenId.PRIVATE_HOST) {
+    return 'ホストを選択';
+  } else if (screenId === ScreenId.PRIVATE_GUEST) {
+    return 'ゲストを選択';
   } else {
     return 'impossible';
   }
