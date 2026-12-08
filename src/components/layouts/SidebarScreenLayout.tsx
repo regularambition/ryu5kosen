@@ -9,12 +9,14 @@ type SidebarScreenLayoutProps = {
   children: ReactNode;
   onBack?: () => void;
   showHeader?: boolean;
+  useBackArrowButton?: boolean;
 };
 
 function SidebarScreenLayout({
   children,
   onBack,
   showHeader = true,
+  useBackArrowButton = true,
 }: SidebarScreenLayoutProps) {
   const { userName } = useUser();
   const { canGoBack, goBack } = useScreenNavigation();
@@ -28,7 +30,9 @@ function SidebarScreenLayout({
         className="sidebar-screen-layout__sidebar"
         aria-label={`${screenTitle}の操作メニュー`}
       >
-        {canGoBack && <BackArrowButton onClick={onBack ?? goBack} />}
+        {useBackArrowButton && canGoBack && (
+          <BackArrowButton onClick={onBack ?? goBack} />
+        )}
       </nav>
 
       {showHeader && (

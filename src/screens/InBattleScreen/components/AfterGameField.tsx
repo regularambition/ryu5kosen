@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import PlainButton from '../../../components/ui/buttons/PlainButton/PlainButton';
 import PlainButtonPair from '../../../components/ui/buttons/PlainButtonPair/PlainButtonPair';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
@@ -11,6 +11,7 @@ import { ScreenId } from '../../../types/ScreenId';
 import { useScreenNavigation } from '../../../contexts/ScreenNavigationContext';
 import { ApiProcessingStatus } from '../../../types/ApiProcessingStatus';
 import { declareRematchWill } from '../../../api/functions';
+import { RECONNECT_STORAGE_KEY } from '../../../types/ReconnectInfo';
 
 export type AfterGameFieldProps = {
   submissionDeadline: number;
@@ -21,6 +22,7 @@ export type AfterGameFieldProps = {
   myRematchDeclaration: boolean | undefined;
   isResignSelected: boolean;
   isCheatDetected: boolean;
+  endedByDisconnect: boolean;
 };
 
 export function AfterGameField({
@@ -32,6 +34,7 @@ export function AfterGameField({
   myRematchDeclaration,
   isResignSelected,
   isCheatDetected,
+  endedByDisconnect,
 }: AfterGameFieldProps) {
   const { matchId, isHost } = useCurrentMatch();
   const { currentTime } = useTime();
@@ -112,15 +115,23 @@ export function AfterGameField({
   const isDeclarationUnavailable =
     alreadyDispersed ||
     isCheatDetected ||
+    endedByDisconnect ||
     submitStatus !== ApiProcessingStatus.IDLE ||
     typeof myRematchDeclaration === 'boolean' ||
     (typeof now === 'number' && submissionDeadline <= now);
 
+  const handleLeaveThisRoom = () => {
+    localStorage.removeItem(RECONNECT_STORAGE_KEY);
+    goBackTo(ScreenId.TOP_MENU);
+  };
+
+  const handleLeaveThisRoomAsEffectEvent = useEffectEvent(handleLeaveThisRoom);
+
   useEffect(() => {
-    if (isCheatDetected && alreadyDispersed) {
-      goBackTo(ScreenId.TOP_MENU);
+    if ((isCheatDetected || endedByDisconnect) && alreadyDispersed) {
+      handleLeaveThisRoomAsEffectEvent();
     }
-  }, [isCheatDetected, alreadyDispersed, goBackTo]);
+  }, [isCheatDetected, endedByDisconnect, alreadyDispersed]);
 
   return (
     <>
@@ -139,6 +150,11 @@ export function AfterGameField({
       {isCheatDetected ? (
         <>
           <h6>チートの使用が検出されました</h6>
+          <h6>{rem === null ? '' : `${rem}秒後にトップメニューへ戻ります`}</h6>
+        </>
+      ) : endedByDisconnect ? (
+        <>
+          <h6>相手の回線が切断されました</h6>
           <h6>{rem === null ? '' : `${rem}秒後にトップメニューへ戻ります`}</h6>
         </>
       ) : (
@@ -173,7 +189,7 @@ export function AfterGameField({
 
           <FailureDialog
             open={alreadyDispersed}
-            onConfirm={() => goBackTo(ScreenId.TOP_MENU)}
+            onConfirm={handleLeaveThisRoom}
           >
             再戦が成立しませんでした。OKを押すとトップメニューへ戻ります。
           </FailureDialog>

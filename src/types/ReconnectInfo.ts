@@ -4,5 +4,5 @@ export type ReconnectInfo = {
   matchId: string;
   isHost: boolean;
   opponentName: string;
-  creationTime: number;
+  gameStartedAt: number;
 };

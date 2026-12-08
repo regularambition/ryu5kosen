@@ -1,22 +1,81 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
 import SidebarScreenLayout from '../../components/layouts/SidebarScreenLayout';
 import PlainButton from '../../components/ui/buttons/PlainButton/PlainButton';
 import PlainButtonPair from '../../components/ui/buttons/PlainButtonPair/PlainButtonPair';
 import { useScreenNavigation } from '../../contexts/ScreenNavigationContext';
 import { ScreenId } from '../../types/ScreenId';
+import {
+  RECONNECT_STORAGE_KEY,
+  type ReconnectInfo,
+} from '../../types/ReconnectInfo';
+import { reconnectIfPossible } from '../../api/functions';
+import type { ReconnectIfPossibleRequest } from '../../../functions/src/shared';
+import { useCurrentMatch } from '../../contexts/CurrentMatchContext';
+import { ApiProcessingStatus } from '../../types/ApiProcessingStatus';
+import FailureDialog from '../../components/ui/dialogs/FailureDialog/FailureDialog';
 
 function TopMenuScreen() {
-  const { navigate, goBack } = useScreenNavigation();
-  const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const { navigate } = useScreenNavigation();
+  const isReconnecting = useRef<boolean>(false);
+  const [reconnectingStatus, setReconnectingStatus] =
+    useState<ApiProcessingStatus>(ApiProcessingStatus.IDLE);
+  const [reconnectInfoJsonString, setReconnectInfoJsonString] = useState<
+    string | null
+  >(localStorage.getItem(RECONNECT_STORAGE_KEY));
+  const { setCurrentMatch } = useCurrentMatch();
+  const [isFailureDialogOpen, setIsFailureDialogOpen] =
+    useState<boolean>(false);
 
-  const handleConfirm = () => {
-    setIsConfirmationOpen(false);
-    goBack();
+  const reconnectInfo: ReconnectInfo | null =
+    typeof reconnectInfoJsonString === 'string'
+      ? JSON.parse(reconnectInfoJsonString)
+      : null;
+
+  const handleReconnect = async () => {
+    if (reconnectInfo === null) {
+      return;
+    }
+
+    if (isReconnecting.current) {
+      return;
+    }
+
+    isReconnecting.current = true;
+    setReconnectingStatus(ApiProcessingStatus.PROCESSING);
+    const request: ReconnectIfPossibleRequest = {
+      matchId: reconnectInfo.matchId,
+      isHost: reconnectInfo.isHost,
+      expectedGameStartedAt: reconnectInfo.gameStartedAt,
+    };
+
+    try {
+      const response = await reconnectIfPossible(request);
+      setReconnectingStatus(ApiProcessingStatus.COMPLETED);
+      if (response.data.isSuccess) {
+        setCurrentMatch({
+          matchId: reconnectInfo.matchId,
+          isHost: reconnectInfo.isHost,
+        });
+        navigate(ScreenId.IN_BATTLE);
+      } else {
+        console.warn(response.data.detail);
+        setIsFailureDialogOpen(true);
+      }
+    } catch (error) {
+      console.error(error);
+      isReconnecting.current = false;
+      setReconnectingStatus(ApiProcessingStatus.IDLE);
+    }
+  };
+
+  const handleNotReconnect = () => {
+    localStorage.removeItem(RECONNECT_STORAGE_KEY);
+    setReconnectInfoJsonString(null);
   };
 
   return (
-    <SidebarScreenLayout onBack={() => setIsConfirmationOpen(true)}>
+    <SidebarScreenLayout useBackArrowButton={false}>
       <PlainButtonPair>
         <PlainButton onClick={() => navigate(ScreenId.MATCH_TYPE_SELECT)}>
           ゲームを遊ぶ
@@ -38,12 +97,31 @@ function TopMenuScreen() {
       </PlainButtonPair>
 
       <ConfirmationDialog
-        open={isConfirmationOpen}
-        onConfirm={handleConfirm}
-        onCancel={() => setIsConfirmationOpen(false)}
+        open={reconnectInfo !== null}
+        onConfirm={handleReconnect}
+        onCancel={handleNotReconnect}
+        disabledButtons={reconnectingStatus !== ApiProcessingStatus.IDLE}
+        confirmLabel={
+          reconnectingStatus === ApiProcessingStatus.IDLE
+            ? 'Yes'
+            : '再接続中...'
+        }
+        cancelLabel={
+          reconnectingStatus === ApiProcessingStatus.IDLE ? 'No' : '再接続中...'
+        }
       >
-        タイトルに戻りますか？
+        再接続先の情報が残っています。対戦へ再接続しますか？
       </ConfirmationDialog>
+
+      <FailureDialog
+        open={isFailureDialogOpen}
+        onConfirm={() => {
+          handleNotReconnect();
+          setIsFailureDialogOpen(false);
+        }}
+      >
+        既に古い情報のため再接続できませんでした。OKを押すとトップメニューへ戻ります。
+      </FailureDialog>
     </SidebarScreenLayout>
   );
 }

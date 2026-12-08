@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import InBattleScreenLayout from '../../components/layouts/InBattleScreenLayout';
 import IntroField from './components/IntroField';
 import LeftSidebar from './components/LeftSidebar';
@@ -20,6 +20,10 @@ import { monitorRoom } from '../../api/monitoring';
 import ConfirmationDialog from '../../components/ui/dialogs/ConfirmationDialog/ConfirmationDialog';
 import { ApiProcessingStatus } from '../../types/ApiProcessingStatus';
 import { resign } from '../../api/functions';
+import {
+  RECONNECT_STORAGE_KEY,
+  type ReconnectInfo,
+} from '../../types/ReconnectInfo';
 
 function canResign(room: BattleRoomsPublic | null) {
   return (
@@ -96,6 +100,26 @@ function InBattleScreen() {
     useState<ApiProcessingStatus>(ApiProcessingStatus.IDLE);
   const resignsubmissionLocked = useRef(false);
 
+  const makeReconnectInfoFully = useEffectEvent(
+    (updatedRoom: BattleRoomsPublic) => {
+      if (matchId === null) {
+        return;
+      }
+
+      const opponent = isHost ? updatedRoom.guest : updatedRoom.host;
+      const reconnectInfo: ReconnectInfo = {
+        matchId: matchId,
+        isHost: isHost,
+        opponentName: opponent.userName,
+        gameStartedAt: updatedRoom.gameStartedAt,
+      };
+      localStorage.setItem(
+        RECONNECT_STORAGE_KEY,
+        JSON.stringify(reconnectInfo),
+      );
+    },
+  );
+
   useEffect(() => {
     if (matchId === null) {
       return;
@@ -107,6 +131,26 @@ function InBattleScreen() {
         setIsResignDialogOpen(false);
         setResignsubmissionStatus(ApiProcessingStatus.IDLE);
         resignsubmissionLocked.current = false;
+      }
+
+      const reconnectInfoJsonString: string | null = localStorage.getItem(
+        RECONNECT_STORAGE_KEY,
+      );
+      if (typeof reconnectInfoJsonString === 'string') {
+        const reconnectInfo: ReconnectInfo = JSON.parse(
+          reconnectInfoJsonString,
+        );
+        if (updatedRoom.gameStartedAt !== reconnectInfo.gameStartedAt) {
+          localStorage.setItem(
+            RECONNECT_STORAGE_KEY,
+            JSON.stringify({
+              ...reconnectInfo,
+              gameStartedAt: updatedRoom.gameStartedAt,
+            }),
+          );
+        }
+      } else {
+        makeReconnectInfoFully(updatedRoom);
       }
     });
 
@@ -183,6 +227,9 @@ function InBattleScreen() {
           }
           isResignSelected={room.isResignSelected}
           isCheatDetected={room.isCheatDetected}
+          endedByDisconnect={
+            room.host.isDisconnected || room.guest.isDisconnected
+          }
         />
       );
     } else {

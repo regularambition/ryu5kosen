@@ -252,20 +252,15 @@ function RandomOpponentSearchingScreen() {
       return;
     }
 
-    const cur = currentTime();
-    if (cur === null) {
-      return;
-    }
-
     const opponent = isHost ? room.guest : room.host;
     const reconnectInfo: ReconnectInfo = {
       matchId: matchedId,
       isHost: isHost,
       opponentName: opponent.userName,
-      creationTime: cur,
+      gameStartedAt: room.gameStartedAt,
     };
     localStorage.setItem(RECONNECT_STORAGE_KEY, JSON.stringify(reconnectInfo));
-  }, [room, matchedId, isHost, currentTime]);
+  }, [room, matchedId, isHost]);
 
   const handleWhenFailureDialogOK = () => {
     if (joinFailureInfo === null || currentEntry !== null) {

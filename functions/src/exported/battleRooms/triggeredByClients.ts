@@ -234,8 +234,12 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
           return current;
         }
 
-        if (txPublic.isCheatDetected) {
-          // チート検出により試合が終わった後にリクエストされた場合は受け付けない
+        if (
+          txPublic.isCheatDetected ||
+          host.isDisconnected ||
+          guest.isDisconnected
+        ) {
+          // チート検出・切断により試合が終わった後にリクエストされた場合は受け付けない
           return current;
         }
 
@@ -308,7 +312,11 @@ export const declareRematchWill = onCall<DeclareRematchWillRequest>(
     ) {
       throw getUnauthenticatedError();
     }
-    if (finalPublic.isCheatDetected) {
+    if (
+      finalPublic.isCheatDetected ||
+      finalHost.isDisconnected ||
+      finalGuest.isDisconnected
+    ) {
       return { isSuccess: true, detail: '解散となりました' };
     }
 
@@ -452,6 +460,75 @@ export const resign = onCall<ResignRequest>(
   },
 );
 
+const ReconnectDecision = {
+  REJOIN: 'rejoin',
+  WITH_CONSUMPTION_OF_RIGHT: 'withConsumptionOfRight',
+  EXPIRED: 'expired',
+  ALREADY_LOST_USED: 'alreadyLostRight',
+};
+type ReconnectDecision =
+  (typeof ReconnectDecision)[keyof typeof ReconnectDecision];
+
+function decideReconnect(
+  room: BattleRooms,
+  myRole:
+    | typeof databaseColumns.battleRooms.host
+    | typeof databaseColumns.battleRooms.guest,
+  now: number,
+): ReconnectDecision {
+  const state = room.public;
+  const player = state[myRole];
+
+  if (state.currentPhase === BattlePhases.RECONNECT_GRACE.name) {
+    if (now >= state.nextPhaseAt) {
+      return ReconnectDecision.EXPIRED;
+    }
+    if (!player.isDisconnected) {
+      return ReconnectDecision.REJOIN;
+    }
+    return player.canReconnect
+      ? ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT
+      : ReconnectDecision.ALREADY_LOST_USED;
+  }
+
+  if (
+    state.currentPhase !== BattlePhases.SELECTING.name ||
+    now < state.submissionDeadline
+  ) {
+    return ReconnectDecision.REJOIN;
+  }
+
+  // 提出期限を迎えたが再接続猶予フェーズへの遷移が未済である場合
+  const turn = room.private.pendingTurn;
+  const hostMissing = turn.hostAction === BattleActions.NOT_YET.name;
+  const guestMissing = turn.guestAction === BattleActions.NOT_YET.name;
+
+  if (!hostMissing && !guestMissing) {
+    return ReconnectDecision.REJOIN;
+  }
+  if (hostMissing && guestMissing) {
+    return ReconnectDecision.EXPIRED;
+  }
+
+  const submissionMissingRole = hostMissing
+    ? databaseColumns.battleRooms.host
+    : databaseColumns.battleRooms.guest;
+  const graceEndsAt =
+    state.submissionDeadline + BattlePhases.RECONNECT_GRACE.durationMilliSec;
+
+  if (now >= graceEndsAt) {
+    return ReconnectDecision.EXPIRED;
+  }
+  if (!state[submissionMissingRole].canReconnect) {
+    return myRole === submissionMissingRole
+      ? ReconnectDecision.ALREADY_LOST_USED
+      : ReconnectDecision.EXPIRED;
+  }
+  return myRole === submissionMissingRole
+    ? ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT
+    : ReconnectDecision.REJOIN;
+}
+
 export const reconnectIfPossible = onCall<ReconnectIfPossibleRequest>(
   { region },
   async (request): Promise<ReconnectIfPossibleResponse> => {
@@ -481,100 +558,84 @@ export const reconnectIfPossible = onCall<ReconnectIfPossibleRequest>(
       return { isSuccess: false, detail: '既に存在しない部屋' };
     }
 
-    let isExpired: boolean = false;
-    let isInReconnectGrace: boolean = false;
-    let canReconnect: boolean = false;
-    const result = await rootOfPublicRef(matchId).transaction(
-      (current: BattleRoomsPublic | null) => {
-        isExpired = false;
-        isInReconnectGrace = false;
-        canReconnect = false;
+    const myRole = isHost
+      ? databaseColumns.battleRooms.host
+      : databaseColumns.battleRooms.guest;
+    let decision: ReconnectDecision = ReconnectDecision.EXPIRED;
 
-        if (current === null) {
-          return current;
+    const result = await rootOfRoomRef(matchId).transaction(
+      (room: BattleRooms | null): BattleRooms | null => {
+        decision = ReconnectDecision.EXPIRED;
+        if (room === null) {
+          return room;
         }
 
-        const host = current.host;
-        const guest = current.guest;
+        const txPublic = room.public;
+        if (txPublic[myRole].uid !== uid) {
+          return room;
+        }
         if (
-          (uid !== host.uid && uid !== guest.uid) ||
-          isHost !== (uid === host.uid)
+          txPublic.gameStartedAt !== expectedGameStartedAt ||
+          txPublic.currentPhase === BattlePhases.FINISHED.name ||
+          txPublic.currentPhase === BattlePhases.DISPERSED.name
         ) {
-          return current;
+          return room;
         }
 
-        if (
-          current.currentPhase === BattlePhases.FINISHED.name ||
-          current.currentPhase === BattlePhases.DISPERSED.name ||
-          current.nextPhaseAt <= Date.now() ||
-          current.gameStartedAt !== expectedGameStartedAt
-        ) {
-          isExpired = true;
-          return current;
+        const now = Date.now();
+        decision = decideReconnect(room, myRole, now);
+        if (decision !== ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT) {
+          return room;
         }
 
-        if (current.currentPhase === BattlePhases.RECONNECT_GRACE.name) {
-          // 完全に切断と見なされている場合のみ分岐が必要
-          isInReconnectGrace = true;
-          if (isHost) {
-            canReconnect = host.canReconnect;
-          } else {
-            canReconnect = guest.canReconnect;
-          }
-        }
-
-        if (!isInReconnectGrace || !canReconnect) {
-          return current;
-        }
-
-        const player = isHost ? host : guest;
-        const playerRoleKey = isHost
-          ? databaseColumns.battleRooms.host
-          : databaseColumns.battleRooms.guest;
+        const deadline = calculateSubmissionDeadline(
+          now,
+          BattlePhases.SELECTING,
+        );
         return {
-          ...current,
-          [playerRoleKey]: {
-            ...player,
-            [databaseColumns.battleRooms.canReconnect]: false,
-            [databaseColumns.battleRooms.isDisconnected]: false,
+          ...room,
+          public: {
+            ...txPublic,
+            [myRole]: {
+              ...txPublic[myRole],
+              canReconnect: false,
+              isDisconnected: false,
+            },
+            currentPhase: BattlePhases.SELECTING.name,
+            submissionDeadline: deadline,
+            nextPhaseAt: deadline,
           },
-          [databaseColumns.battleRooms.currentPhase]:
-            BattlePhases.SELECTING.name,
-          [databaseColumns.battleRooms.submissionDeadline]:
-            calculateSubmissionDeadline(Date.now(), BattlePhases.SELECTING),
         };
       },
     );
 
-    const finalRoom = result.snapshot.val() as BattleRoomsPublic | null;
+    const finalRoom = result.snapshot.val() as BattleRooms | null;
     if (finalRoom === null) {
       return { isSuccess: false, detail: '既に存在しない部屋' };
     }
-
-    const finalHost = finalRoom.host;
-    const finalGuest = finalRoom.guest;
-    if (
-      (uid !== finalHost.uid && uid !== finalGuest.uid) ||
-      isHost !== (uid === finalHost.uid)
-    ) {
+    if (finalRoom.public[myRole].uid !== uid) {
       throw getUnauthenticatedError();
     }
 
-    if (isExpired) {
-      return { isSuccess: false, detail: '既に再接続可能期間終了済み' };
-    }
-
-    if (!isInReconnectGrace) {
-      return { isSuccess: true, detail: '消費せず再接続成功' };
-    }
-
-    if (canReconnect) {
-      return {
+    const replies = {
+      [ReconnectDecision.REJOIN]: {
+        isSuccess: true,
+        detail: '消費せず再接続成功',
+      },
+      [ReconnectDecision.WITH_CONSUMPTION_OF_RIGHT]: {
         isSuccess: true,
         detail: '消費したうえで再接続成功なので次からは不可能',
-      };
-    } else {
-      return { isSuccess: false, detail: '既に再接続権消費済み' };
-    }
+      },
+      [ReconnectDecision.EXPIRED]: {
+        isSuccess: false,
+        detail: '既に再接続可能期間終了済み',
+      },
+      [ReconnectDecision.ALREADY_LOST_USED]: {
+        isSuccess: false,
+        detail: '既に再接続権消費済み',
+      },
+    } satisfies Record<ReconnectDecision, ReconnectIfPossibleResponse>;
+
+    return replies[decision];
   },
 );

@@ -474,11 +474,13 @@ export const scheduleGoToReconnectGrace = onValueWritten(
     const before = event.data.before.val() as BattleRoomsPublic | null;
     const after = event.data.after.val() as BattleRoomsPublic | null;
 
+    if (after?.currentPhase !== BattlePhases.SELECTING.name) {
+      return;
+    }
+
     if (
-      after?.currentPhase !== BattlePhases.SELECTING.name ||
-      (before?.currentPhase !== BattlePhases.INTRO.name &&
-        before?.currentPhase !== BattlePhases.RECONNECT_GRACE.name &&
-        before?.currentPhase !== BattlePhases.SHOWDOWN.name)
+      before?.currentPhase === BattlePhases.SELECTING.name &&
+      before.submissionDeadline === after.submissionDeadline
     ) {
       return;
     }
@@ -507,11 +509,11 @@ export const goToReconnectGrace = onTaskDispatched<PhaseShiftTask>(
       throw new Error('フェーズの切り替え時刻に達していません。');
     }
 
-    const publicRef = getDatabase().ref(
-      databasePaths.battleRooms.rootOfPublic(matchId),
+    const roomRef = getDatabase().ref(
+      databasePaths.battleRooms.rootOfRoom(matchId),
     );
 
-    const result = await publicRef.transaction(
+    const result = await roomRef.transaction(
       (room: BattleRooms | null): BattleRooms | null => {
         if (room === null) {
           return room;
@@ -544,11 +546,22 @@ export const goToReconnectGrace = onTaskDispatched<PhaseShiftTask>(
             pendingTurn.hostAction === BattleActions.NOT_YET.name;
         }
 
+        const host = txPublic.host;
+        const guest = txPublic.guest;
+
         if (bothDisconnected) {
           return {
             ...room,
             [databaseColumns.battleRooms.public]: {
               ...txPublic,
+              [databaseColumns.battleRooms.host]: {
+                ...host,
+                [databaseColumns.battleRooms.isDisconnected]: true,
+              },
+              [databaseColumns.battleRooms.guest]: {
+                ...guest,
+                [databaseColumns.battleRooms.isDisconnected]: true,
+              },
               [databaseColumns.battleRooms.gameWinner]: GameWinner.DRAW,
               [databaseColumns.battleRooms.currentPhase]:
                 BattlePhases.FINISHED.name,
@@ -562,8 +575,6 @@ export const goToReconnectGrace = onTaskDispatched<PhaseShiftTask>(
           };
         }
 
-        const host = txPublic.host;
-        const guest = txPublic.guest;
         const disconnectedPlayer = hostDisconnected ? host : guest;
         const disconnectedPlayerKey = hostDisconnected
           ? databaseColumns.battleRooms.host
@@ -582,7 +593,8 @@ export const goToReconnectGrace = onTaskDispatched<PhaseShiftTask>(
                 BattlePhases.RECONNECT_GRACE.name,
               [databaseColumns.battleRooms.submissionDeadline]: -1,
               [databaseColumns.battleRooms.nextPhaseAt]:
-                Date.now() + BattlePhases.RECONNECT_GRACE.durationMilliSec,
+                submissionDeadline +
+                BattlePhases.RECONNECT_GRACE.durationMilliSec,
             },
           };
         } else {
