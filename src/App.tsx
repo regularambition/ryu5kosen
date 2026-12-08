@@ -29,7 +29,11 @@ function App() {
       );
     }
     if (currentScreen === ScreenId.TOP_MENU) {
-      return <TopMenuScreen />;
+      return (
+        <CurrentMatchProvider>
+          <TopMenuScreen />
+        </CurrentMatchProvider>
+      );
     }
     if (currentScreen === ScreenId.USER_NAME_UPDATE) {
       return <UserNameUpdateScreen />;

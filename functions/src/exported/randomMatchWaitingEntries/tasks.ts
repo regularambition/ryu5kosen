@@ -99,7 +99,7 @@ export const expireRandomMatchWaitingEntry = onTaskDispatched<TimeoutTask>(
 
 type WaitingQueue = Record<string, RandomMatchWaitingEntry>;
 
-type MatchDatabase = {
+export type MatchDatabase = {
   randomMatchWaitingEntries?: WaitingQueue;
   battleRooms?: Record<string, unknown>;
   users?: Record<string, { userName?: string }>;
@@ -158,6 +158,9 @@ async function createMatchIfPossible(uid: string, searchId: string) {
       const player = (playerUid: string) => ({
         [col.uid]: playerUid,
         [col.userName]: root.users?.[playerUid]?.userName ?? 'Player',
+        [col.canReconnect]: true,
+        [col.isDisconnected]: false,
+        [col.alreadySubmitted]: false,
       });
       rooms[matchId] = createInitialBattleRoom(
         player(otherUid),

@@ -15,6 +15,7 @@ import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
 import { submitSelectedAction } from '../../../api/functions';
 import { ApiProcessingStatus } from '../../../types/ApiProcessingStatus';
+import NotificationDialog from '../../../components/ui/dialogs/NotificationDialog/NotificationDialog';
 
 export type SelectingFieldProps = {
   selectedAction: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
@@ -24,7 +25,22 @@ export type SelectingFieldProps = {
   onDefense: () => void;
   onAttack: () => void;
   onBeam: () => void;
+  isReconnectGracePhase: boolean;
+  graceEndsAt: number;
+  alreadySubmitted: boolean;
 };
+
+function getDialogContents(
+  graceEndsAt: number,
+  now: number | null,
+): ReadonlyArray<string> {
+  const sec =
+    now === null
+      ? ''
+      : `再接続猶予期間終了まで${toDisplayedSecond(graceEndsAt - now)}秒`;
+  const res: readonly string[] = ['相手の接続が切れました', sec];
+  return res;
+}
 
 export function SelectingField({
   selectedAction,
@@ -34,6 +50,9 @@ export function SelectingField({
   onDefense,
   onAttack,
   onBeam,
+  isReconnectGracePhase,
+  graceEndsAt,
+  alreadySubmitted,
 }: SelectingFieldProps) {
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
@@ -44,7 +63,12 @@ export function SelectingField({
   const submitLocked = useRef(false);
 
   async function handleSubmit() {
-    if (submitLocked.current || matchId === null || turnNo === undefined) {
+    if (
+      submitLocked.current ||
+      matchId === null ||
+      turnNo === undefined ||
+      alreadySubmitted
+    ) {
       return;
     }
 
@@ -83,7 +107,12 @@ export function SelectingField({
   const clockReady = now !== null;
 
   useEffect(() => {
-    if (!clockReady || matchId === null || turnNo === undefined) {
+    if (
+      !clockReady ||
+      matchId === null ||
+      turnNo === undefined ||
+      alreadySubmitted
+    ) {
       return;
     }
 
@@ -98,7 +127,14 @@ export function SelectingField({
     }, delayMs);
 
     return () => window.clearTimeout(timerId);
-  }, [clockReady, currentTime, matchId, turnNo, submitForciblyAt]);
+  }, [
+    clockReady,
+    currentTime,
+    matchId,
+    turnNo,
+    submitForciblyAt,
+    alreadySubmitted,
+  ]);
 
   useEffect(() => {
     const timerId = startCountDownUi(() => {
@@ -126,7 +162,8 @@ export function SelectingField({
         event.ctrlKey ||
         event.altKey ||
         event.metaKey ||
-        submitStatus !== ApiProcessingStatus.IDLE
+        submitStatus !== ApiProcessingStatus.IDLE ||
+        alreadySubmitted
       ) {
         return;
       }
@@ -147,7 +184,7 @@ export function SelectingField({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCharge, onDefense, onAttack, onBeam, submitStatus]);
+  }, [onCharge, onDefense, onAttack, onBeam, submitStatus, alreadySubmitted]);
 
   const rem = now === null ? null : toDisplayedSecond(submitForciblyAt - now);
 
@@ -181,10 +218,17 @@ export function SelectingField({
       <h6>{rem === null ? '' : `強制決定まで残り${rem}秒`}</h6>
       <PlainButton
         onClick={handleSubmit}
-        disabled={submitStatus !== ApiProcessingStatus.IDLE}
+        disabled={submitStatus !== ApiProcessingStatus.IDLE || alreadySubmitted}
       >
-        {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : '決定'}
+        {submitStatus === ApiProcessingStatus.COMPLETED || alreadySubmitted
+          ? '提出済み'
+          : '決定'}
       </PlainButton>
+
+      <NotificationDialog
+        open={isReconnectGracePhase}
+        contents={getDialogContents(graceEndsAt, now)}
+      />
     </>
   );
 }

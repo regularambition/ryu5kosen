@@ -38,5 +38,9 @@ export const databaseColumns = {
     hopeRematch: 'hopeRematch',
     isResignSelected: 'isResignSelected',
     isCheatDetected: 'isCheatDetected',
+    canReconnect: 'canReconnect',
+    isDisconnected: 'isDisconnected',
+    gameStartedAt: 'gameStartedAt',
+    alreadySubmitted: 'alreadySubmitted',
   } as const,
 };

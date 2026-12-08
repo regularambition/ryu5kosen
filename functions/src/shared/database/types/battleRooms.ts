@@ -1,5 +1,5 @@
 import {
-  EFFECT_DURATION_WHEN_CHEAT_MS,
+  EFFECT_DURATION_WHEN_CHEAT_MS as SHORT_PHASE_DURATION_MS,
   SUBMISSION_DEADLINE_BUFFER_MS,
 } from '../../config';
 import { databaseColumns } from '../columns';
@@ -7,6 +7,7 @@ import { databaseColumns } from '../columns';
 export const BattlePhases = {
   INTRO: { name: 'intro', durationMilliSec: 8000 },
   SELECTING: { name: 'selecting', durationMilliSec: 10_000 },
+  RECONNECT_GRACE: { name: 'reconnectGrace', durationMilliSec: 30_000 },
   SHOWDOWN: { name: 'showdown', durationMilliSec: 5000 },
   FINISHED: { name: 'finished', durationMilliSec: 15_000 },
   DISPERSED: { name: 'dispersed', durationMilliSec: 1 },
@@ -49,6 +50,9 @@ export type FixedAction = Exclude<
 export type BattlePlayer = {
   [col.uid]: string;
   [col.userName]: string;
+  [col.canReconnect]: boolean;
+  [col.isDisconnected]: boolean;
+  [col.alreadySubmitted]: boolean;
 };
 
 type Turn<Action extends ActionName> = {
@@ -71,12 +75,12 @@ type SubmissionDeadline = number & { readonly [submissionDeadline]: true };
 export function calculateSubmissionDeadline(
   phaseStartedAt: number,
   phase: typeof BattlePhases.SELECTING | typeof BattlePhases.FINISHED,
-  causedByCheat: boolean = false,
+  mustBeShortDuration: boolean = false,
 ): SubmissionDeadline {
   const buffer =
     phase === BattlePhases.SELECTING ? SUBMISSION_DEADLINE_BUFFER_MS : 0;
-  const gain = causedByCheat
-    ? EFFECT_DURATION_WHEN_CHEAT_MS
+  const gain = mustBeShortDuration
+    ? SHORT_PHASE_DURATION_MS
     : phase.durationMilliSec;
   const deadline = phaseStartedAt + gain + buffer;
   if (
@@ -99,7 +103,9 @@ type PhaseState =
     }
   | {
       [col.currentPhase]:
-        typeof BattlePhases.INTRO.name | typeof BattlePhases.SHOWDOWN.name;
+        | typeof BattlePhases.INTRO.name
+        | typeof BattlePhases.SHOWDOWN.name
+        | typeof BattlePhases.RECONNECT_GRACE.name;
       [col.submissionDeadline]: -1;
       [col.gameWinner]: typeof GameWinner.NOT_YET;
     }
@@ -122,6 +128,7 @@ export type BattleRoomsPublic = Readonly<PhaseState> & {
   [col.latestFixedTurn]: FixedTurn;
   [col.isResignSelected]: boolean;
   [col.isCheatDetected]: boolean;
+  [col.gameStartedAt]: number;
 };
 
 export type BattleRooms = {

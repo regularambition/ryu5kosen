@@ -53,4 +53,8 @@ export {
   clearWaitingEntryWhenDispersed,
   declareRematchWill,
   resign,
+  scheduleGoToReconnectGrace,
+  goToReconnectGrace,
+  terminateReconnectGrace,
+  reconnectIfPossible,
 } from './exported';
