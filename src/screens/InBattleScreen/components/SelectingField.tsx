@@ -15,6 +15,7 @@ import { startCountDownUi, toDisplayedSecond } from '../../../repetitive';
 import { useCurrentMatch } from '../../../contexts/CurrentMatchContext';
 import { submitSelectedAction } from '../../../api/functions';
 import { ApiProcessingStatus } from '../../../types/ApiProcessingStatus';
+import NotificationDialog from '../../../components/ui/dialogs/NotificationDialog/NotificationDialog';
 
 export type SelectingFieldProps = {
   selectedAction: Exclude<BattleActions, typeof BattleActions.NOT_YET>;
@@ -24,7 +25,21 @@ export type SelectingFieldProps = {
   onDefense: () => void;
   onAttack: () => void;
   onBeam: () => void;
+  isReconnectGracePhase: boolean;
+  graceEndsAt: number;
 };
+
+function getDialogContents(
+  graceEndsAt: number,
+  now: number | null,
+): ReadonlyArray<string> {
+  const sec =
+    now === null
+      ? ''
+      : `再接続猶予期間終了まで${toDisplayedSecond(graceEndsAt - now)}秒`;
+  const res: readonly string[] = ['相手の接続が切れました', sec];
+  return res;
+}
 
 export function SelectingField({
   selectedAction,
@@ -34,6 +49,8 @@ export function SelectingField({
   onDefense,
   onAttack,
   onBeam,
+  isReconnectGracePhase,
+  graceEndsAt,
 }: SelectingFieldProps) {
   const { currentTime } = useTime();
   const [now, setNow] = useState<number | null>(null);
@@ -185,6 +202,11 @@ export function SelectingField({
       >
         {submitStatus === ApiProcessingStatus.COMPLETED ? '提出済み' : '決定'}
       </PlainButton>
+
+      <NotificationDialog
+        open={isReconnectGracePhase}
+        contents={getDialogContents(graceEndsAt, now)}
+      />
     </>
   );
 }

@@ -49,12 +49,16 @@ type TurnSelectionProps = {
   turnNo: number;
   myMana: number | undefined;
   submitForciblyAt: number;
+  isReconnectGracePhase: boolean;
+  graceEndsAt: number;
 };
 
 function TurnSelection({
   turnNo,
   myMana,
   submitForciblyAt,
+  isReconnectGracePhase,
+  graceEndsAt,
 }: TurnSelectionProps) {
   const [selectedAction, setSelectedAction] = useState<
     Exclude<BattleActions, typeof BattleActions.NOT_YET>
@@ -77,6 +81,8 @@ function TurnSelection({
       onDefense={() => selectActionIfValid(BattleActions.DEFENSE)}
       onAttack={() => selectActionIfValid(BattleActions.ATTACK)}
       onBeam={() => selectActionIfValid(BattleActions.BEAM)}
+      isReconnectGracePhase={isReconnectGracePhase}
+      graceEndsAt={graceEndsAt}
     />
   );
 }
@@ -181,7 +187,10 @@ function InBattleScreen() {
           startAt={room.nextPhaseAt}
         />
       );
-    } else if (room.currentPhase === BattlePhases.SELECTING.name) {
+    } else if (
+      room.currentPhase === BattlePhases.SELECTING.name ||
+      room.currentPhase === BattlePhases.RECONNECT_GRACE.name
+    ) {
       const turnNo = room.latestFixedTurn.turnNo + 1;
 
       return (
@@ -192,6 +201,10 @@ function InBattleScreen() {
           submitForciblyAt={
             room.submissionDeadline - SUBMISSION_DEADLINE_BUFFER_MS
           }
+          isReconnectGracePhase={
+            room.currentPhase === BattlePhases.RECONNECT_GRACE.name
+          }
+          graceEndsAt={room.nextPhaseAt}
         />
       );
     } else if (room.currentPhase === BattlePhases.SHOWDOWN.name) {
